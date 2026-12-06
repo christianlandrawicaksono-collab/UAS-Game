@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { CheckCircle2, Construction } from 'lucide-react';
 import { GameShell } from '../components/GameShell';
+import { AlgoPathGame } from '../games/algopath/AlgoPathGame';
 import { CyberShieldGame } from '../games/cybershield/CyberShieldGame';
 import { EcoSortGame } from '../games/ecosort/EcoSortGame';
 import { GAMES_MAP } from '../data/gamesCatalog';
@@ -21,6 +22,9 @@ export const GamePage: React.FC = () => {
   }
   if (typedId === 'ecosort') {
     return <EcoSortGame />;
+  }
+  if (typedId === 'algopath') {
+    return <AlgoPathGame />;
   }
 
   return <GameWorkspace key={typedId} gameId={typedId} />;
