@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { CheckCircle2, Construction } from 'lucide-react';
 import { GameShell } from '../components/GameShell';
+import { CyberShieldGame } from '../games/cybershield/CyberShieldGame';
 import { GAMES_MAP } from '../data/gamesCatalog';
 import { useGamification } from '../store/gamification';
 import type { GameId, LevelNumber } from '../types/game';
@@ -14,6 +15,10 @@ export const GamePage: React.FC = () => {
   }
 
   const typedId = gameId as GameId;
+  if (typedId === 'cybershield') {
+    return <CyberShieldGame />;
+  }
+
   return <GameWorkspace key={typedId} gameId={typedId} />;
 };
 
