@@ -5,6 +5,7 @@ import { GameShell } from '../components/GameShell';
 import { AlgoPathGame } from '../games/algopath/AlgoPathGame';
 import { CyberShieldGame } from '../games/cybershield/CyberShieldGame';
 import { EcoSortGame } from '../games/ecosort/EcoSortGame';
+import { FinSmartGame } from '../games/finsmart/FinSmartGame';
 import { GAMES_MAP } from '../data/gamesCatalog';
 import { useGamification } from '../store/gamification';
 import type { GameId, LevelNumber } from '../types/game';
@@ -25,6 +26,9 @@ export const GamePage: React.FC = () => {
   }
   if (typedId === 'algopath') {
     return <AlgoPathGame />;
+  }
+  if (typedId === 'finsmart') {
+    return <FinSmartGame />;
   }
 
   return <GameWorkspace key={typedId} gameId={typedId} />;
