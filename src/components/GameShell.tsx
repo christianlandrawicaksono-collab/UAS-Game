@@ -5,6 +5,7 @@ import {
   Award,
   BookOpen,
   CheckCircle2,
+  Flame,
   Lock,
   Sparkles,
   Star,
@@ -14,8 +15,11 @@ import {
 import { GAMES_MAP } from '../data/gamesCatalog';
 import { useGamification } from '../store/gamification';
 import type { GameId, LevelNumber } from '../types/game';
+import { playClick } from '../utils/sound';
+import { GameArt } from './GameArt';
 import { GuideModal } from './GuideModal';
 import { LeaderboardModal } from './LeaderboardModal';
+import { SoundToggle } from './SoundToggle';
 
 interface GameShellProps {
   gameId: GameId;
@@ -53,75 +57,89 @@ export const GameShell: React.FC<GameShellProps> = ({
   const toastBadges = game.badges.filter((b) => badgeToast.includes(b.id));
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
+    <div className="min-h-screen text-[#16203A]">
+      {/* Sticky Tactile Top Deck */}
+      <header className="sticky top-0 z-30 border-b-2 border-[#16203A] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-slate-700 hover:bg-slate-800 hover:text-white"
+              onClick={() => playClick()}
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-[#16203A]"
             >
               <ArrowLeft className="h-4 w-4" />
               Portal
             </Link>
+            <GameArt gameId={gameId} className="hidden h-11 w-11 sm:block" />
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold text-white sm:text-lg">
+                <h1 className="text-lg font-bold text-[#16203A] sm:text-xl">
                   {game.title}
                 </h1>
                 <span
-                  className={`hidden rounded-full border px-2 py-0.5 text-[11px] font-medium sm:inline-block ${game.accentBadge}`}
+                  className={`hidden rounded-full border px-2.5 py-0.5 text-xs font-bold sm:inline-block ${game.accentBadge}`}
                 >
                   {game.category}
                 </span>
               </div>
-              <p className="text-xs text-slate-400">{game.subtitle}</p>
+              <p className="text-xs font-medium text-[#52607D]">
+                {game.subtitle}
+              </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Live Stats */}
-            <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs">
-              <div>
-                <span className="text-slate-400">Skor: </span>
-                <span className="font-mono font-bold text-amber-300">{liveScore}</span>
-              </div>
+            <div className="flex items-center gap-3 rounded-xl border-2 border-[#16203A] bg-amber-50 px-3 py-1.5 text-xs font-bold">
+              <span>
+                Skor{' '}
+                <strong className="text-amber-700">{liveScore}</strong>
+              </span>
               {streak > 0 && (
-                <div className="border-l border-slate-700 pl-3 text-emerald-400">
-                  🔥 {streak}x
-                </div>
+                <span className="inline-flex items-center gap-1 border-l-2 border-[#16203A]/15 pl-2.5 text-orange-600">
+                  <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-600" />
+                  {streak}x
+                </span>
               )}
-              <div className="hidden border-l border-slate-700 pl-3 sm:block">
-                <span className="text-slate-400">Best: </span>
-                <span className="font-mono font-bold text-white">{totalBestScore}</span>
-              </div>
+              <span className="hidden border-l-2 border-[#16203A]/15 pl-2.5 text-[#52607D] sm:inline">
+                Terbaik <strong className="text-[#16203A]">{totalBestScore}</strong>
+              </span>
             </div>
 
             <button
-              onClick={() => setGuideOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-100 transition hover:bg-slate-700"
+              type="button"
+              onClick={() => {
+                playClick();
+                setGuideOpen(true);
+              }}
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-2 text-xs font-bold text-[#16203A]"
             >
-              <BookOpen className="h-4 w-4 text-indigo-400" />
+              <BookOpen className="h-4 w-4 text-blue-600" />
               Panduan
             </button>
 
             <button
-              onClick={() => setLeaderboardOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-100 transition hover:bg-slate-700"
+              type="button"
+              onClick={() => {
+                playClick();
+                setLeaderboardOpen(true);
+              }}
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-xl bg-amber-100 px-3 py-2 text-xs font-bold text-[#16203A]"
             >
-              <Trophy className="h-4 w-4 text-amber-400" />
-              Rank & Badge ({progress.earnedBadges.length}/3)
+              <Trophy className="h-4 w-4 text-amber-600" />
+              Peringkat ({progress.earnedBadges.length}/3)
             </button>
+
+            <SoundToggle />
           </div>
         </div>
 
-        {/* Level Navigation & Progress Bar */}
-        <div className="border-t border-slate-900 bg-slate-900/50">
+        {/* Level Navigation & Progress Strip */}
+        <div className="border-t-2 border-slate-200 bg-[#F7FAFF]">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-2">
               {game.levels.map((lvl) => {
-                const isUnlocked = unlockPreview || lvl.level <= progress.unlockedLevel;
+                const isUnlocked =
+                  unlockPreview || lvl.level <= progress.unlockedLevel;
                 const isCompleted = progress.completedLevels.includes(lvl.level);
                 const isActive = currentLevel === lvl.level;
                 const stars = progress.stars[lvl.level] || 0;
@@ -129,30 +147,46 @@ export const GameShell: React.FC<GameShellProps> = ({
                 return (
                   <button
                     key={lvl.level}
+                    type="button"
                     disabled={!isUnlocked}
-                    onClick={() => onSelectLevel(lvl.level)}
-                    className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                    onClick={() => {
+                      playClick();
+                      onSelectLevel(lvl.level);
+                    }}
+                    className={`tactile-btn inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-bold ${
                       isActive
-                        ? 'border-indigo-400 bg-indigo-600 text-white shadow-sm'
+                        ? 'bg-blue-600 text-white'
                         : isUnlocked
-                          ? 'border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-800'
-                          : 'cursor-not-allowed border-slate-800/70 bg-slate-900/40 text-slate-500'
+                          ? 'bg-white text-[#16203A]'
+                          : 'bg-slate-200 text-slate-500'
                     }`}
                   >
                     {!isUnlocked ? (
                       <Lock className="h-3.5 w-3.5" />
                     ) : isCompleted ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                      <CheckCircle2
+                        className={`h-3.5 w-3.5 ${
+                          isActive ? 'text-emerald-200' : 'text-emerald-600'
+                        }`}
+                      />
                     ) : (
-                      <span className="h-2 w-2 rounded-full bg-indigo-400" />
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          isActive ? 'bg-amber-300' : 'bg-blue-500'
+                        }`}
+                      />
                     )}
                     <span>
-                      Lv {lvl.level}: {lvl.title}
+                      Level {lvl.level}: {lvl.title}
                     </span>
                     {stars > 0 && (
-                      <span className="inline-flex items-center gap-0.5 text-amber-300">
-                        <Star className="h-3 w-3 fill-amber-300" />
-                        {stars}
+                      <span className="inline-flex items-center gap-0.5 text-amber-400">
+                        <Star className="h-3.5 w-3.5 fill-amber-400" />
+                        <span
+                          className={isActive ? 'text-white' : 'text-[#16203A]'}
+                        >
+                          {stars}
+                        </span>
                       </span>
                     )}
                   </button>
@@ -162,32 +196,40 @@ export const GameShell: React.FC<GameShellProps> = ({
 
             <div className="flex items-center gap-3">
               <button
-                onClick={() => setUnlockPreview((v) => !v)}
-                title="Buka semua level untuk pengujian"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-400 transition hover:border-slate-700 hover:text-slate-200"
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setUnlockPreview((v) => !v);
+                }}
+                title="Buka semua level sekaligus untuk pengujian"
+                className={`inline-flex items-center gap-1.5 rounded-xl border-2 px-2.5 py-1 text-xs font-bold transition ${
+                  unlockPreview
+                    ? 'border-emerald-700 bg-emerald-100 text-emerald-900'
+                    : 'border-slate-300 bg-white text-[#52607D] hover:border-[#16203A] hover:text-[#16203A]'
+                }`}
               >
                 {unlockPreview ? (
                   <>
-                    <Unlock className="h-3 w-3 text-emerald-400" />
-                    Mode Preview Aktif
+                    <Unlock className="h-3.5 w-3.5" />
+                    Semua level terbuka
                   </>
                 ) : (
                   <>
-                    <Lock className="h-3 w-3" />
-                    Buka Semua Level
+                    <Lock className="h-3.5 w-3.5" />
+                    Buka semua level
                   </>
                 )}
               </button>
 
               <div className="flex items-center gap-2">
-                <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-800">
+                <div className="h-3 w-24 overflow-hidden rounded-full border-2 border-[#16203A] bg-white">
                   <div
-                    className={`h-full rounded-full bg-gradient-to-r ${game.accentGradient} transition-all duration-500`}
+                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
-                <span className="text-xs font-medium text-slate-400">
-                  {completedCount}/3 Lv
+                <span className="text-xs font-bold text-[#16203A]">
+                  {completedCount}/3
                 </span>
               </div>
             </div>
@@ -195,23 +237,29 @@ export const GameShell: React.FC<GameShellProps> = ({
         </div>
       </header>
 
-      {/* Badge Unlocked Banner */}
+      {/* Badge Unlocked Celebration Toast */}
       {toastBadges.length > 0 && (
         <div className="mx-auto mt-4 max-w-6xl px-4">
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-sm">
+          <div className="animate-pop tactile-card-soft flex items-center justify-between gap-3 rounded-2xl bg-amber-100 px-4 py-3 text-sm">
             <div className="flex items-center gap-3">
-              <Sparkles className="h-5 w-5 shrink-0 text-emerald-400" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#16203A] bg-amber-300">
+                <Sparkles className="h-5 w-5 text-[#16203A]" />
+              </div>
               <div>
-                <p className="font-bold text-emerald-200">Badge Baru Terbuka!</p>
-                <p className="text-xs text-emerald-100/80">
-                  {toastBadges.map((b) => `${b.icon} ${b.title}`).join(' • ')}
+                <p className="font-bold text-[#16203A]">Badge baru terbuka!</p>
+                <p className="text-xs font-medium text-[#52607D]">
+                  {toastBadges.map((b) => `${b.icon} ${b.title}`).join('  ')}
                 </p>
               </div>
             </div>
             {onClearBadgeToast && (
               <button
-                onClick={onClearBadgeToast}
-                className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30"
+                type="button"
+                onClick={() => {
+                  playClick();
+                  onClearBadgeToast();
+                }}
+                className="tactile-btn rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#16203A]"
               >
                 Tutup
               </button>
@@ -220,20 +268,22 @@ export const GameShell: React.FC<GameShellProps> = ({
         </div>
       )}
 
-      {/* Main Game Area */}
+      {/* Main Game Stage */}
       <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
 
-      {/* Serious Goal Footer Strip */}
+      {/* Serious Goal Strip */}
       <footer className="mx-auto max-w-6xl px-4 pb-8">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-4 py-3 text-xs text-slate-400">
+        <div className="tactile-card-soft flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-xs text-[#52607D]">
           <div className="flex items-center gap-2">
-            <Award className="h-4 w-4 text-indigo-400" />
+            <Award className="h-4 w-4 shrink-0 text-blue-600" />
             <span>
-              <strong className="text-slate-200">Tujuan Materi:</strong>{' '}
+              <strong className="text-[#16203A]">Fokus materi:</strong>{' '}
               {game.seriousGoal}
             </span>
           </div>
-          <span className="text-slate-500">Mekanik: {game.mechanic}</span>
+          <span className="font-semibold text-[#16203A]">
+            Mekanik: {game.mechanic}
+          </span>
         </div>
       </footer>
 

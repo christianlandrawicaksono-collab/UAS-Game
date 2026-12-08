@@ -2,7 +2,6 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowRight,
   CheckCircle2,
   HeartPulse,
   Minus,
@@ -15,6 +14,12 @@ import {
 import { GameShell } from '../../components/GameShell';
 import { useGamification } from '../../store/gamification';
 import type { LevelNumber } from '../../types/game';
+import {
+  celebrateWin,
+  playClick,
+  playPop,
+  playWrong
+} from '../../utils/sound';
 import {
   CATEGORY_LABELS,
   FOOD_ITEMS,
@@ -63,6 +68,19 @@ export const NutriBalanceGame: React.FC = () => {
       .filter((entry) => Boolean(entry.item));
   }, [tray]);
 
+  const byCategory = useMemo(() => {
+    const groups: Record<FoodCategory, Array<{ item: FoodItem; qty: number }>> = {
+      karbo: [],
+      protein: [],
+      sayur_buah: [],
+      minuman_snack: []
+    };
+    trayItems.forEach((entry) => {
+      groups[entry.item.category].push(entry);
+    });
+    return groups;
+  }, [trayItems]);
+
   const totals = useMemo(() => {
     return trayItems.reduce(
       (acc, { item, qty }) => ({
@@ -84,6 +102,11 @@ export const NutriBalanceGame: React.FC = () => {
 
   const updateItemQty = (item: FoodItem, delta: number) => {
     if (evaluation?.passed) return;
+    if (delta > 0) {
+      playPop();
+    } else {
+      playClick();
+    }
     setEvaluation(null);
     setTray((prev) => {
       const current = prev[item.id] || 0;
@@ -101,7 +124,7 @@ export const NutriBalanceGame: React.FC = () => {
     const issues: string[] = [];
 
     if (trayItems.length === 0) {
-      issues.push('Piring masih kosong! Pilih minimal beberapa menu makanan.');
+      issues.push('Piring masih kosong. Pilih beberapa makanan terlebih dahulu.');
     }
     if (totals.calories < config.minCalories) {
       issues.push(
@@ -109,7 +132,7 @@ export const NutriBalanceGame: React.FC = () => {
       );
     } else if (totals.calories > config.maxCalories) {
       issues.push(
-        `Kalori berlebih (${totals.calories} > ${config.maxCalories} kcal).`
+        `Kalori melebihi batas (${totals.calories} > ${config.maxCalories} kcal).`
       );
     }
 
@@ -125,19 +148,19 @@ export const NutriBalanceGame: React.FC = () => {
 
     if (totals.protein < config.minProtein) {
       issues.push(
-        `Protein belum mencukupi (${totals.protein}g < ${config.minProtein}g).`
+        `Protein belum cukup (${totals.protein}g < ${config.minProtein}g).`
       );
     }
 
     if (totals.fiber < config.minFiber) {
       issues.push(
-        `Serat masih rendah (${totals.fiber}g < ${config.minFiber}g). Tambahkan sayur atau buah!`
+        `Serat masih rendah (${totals.fiber}g < ${config.minFiber}g). Tambahkan sayur atau buah.`
       );
     }
 
     if (totals.sugar > config.maxSugar) {
       issues.push(
-        `Gula melebihi batas sehat (${totals.sugar}g > ${config.maxSugar}g). Kurangi minuman/camilan manis!`
+        `Gula melewati batas sehat (${totals.sugar}g > ${config.maxSugar}g). Kurangi minuman atau camilan manis.`
       );
     }
 
@@ -171,8 +194,10 @@ export const NutriBalanceGame: React.FC = () => {
       if (unlocked.length > 0) {
         setBadgeToast(unlocked);
       }
+      celebrateWin();
       setEvaluation({ passed: true, issues: [], score: finalScore, stars });
     } else {
+      playWrong();
       setEvaluation({ passed: false, issues, score: 0, stars: 0 });
     }
   };
@@ -189,26 +214,26 @@ export const NutriBalanceGame: React.FC = () => {
     const pct = Math.min(100, Math.round((value / referenceMax) * 100));
 
     let statusColor = 'bg-emerald-500';
-    let textColor = 'text-emerald-300';
+    let textColor = 'text-emerald-700';
     if (isUpperOnly) {
       if (value > min) {
         statusColor = 'bg-rose-500';
-        textColor = 'text-rose-300';
+        textColor = 'text-rose-700';
       } else if (value > min * 0.75) {
         statusColor = 'bg-amber-400';
-        textColor = 'text-amber-300';
+        textColor = 'text-amber-700';
       }
     } else if (max !== undefined) {
       if (value > max) {
         statusColor = 'bg-rose-500';
-        textColor = 'text-rose-300';
+        textColor = 'text-rose-700';
       } else if (value < min) {
         statusColor = 'bg-amber-400';
-        textColor = 'text-amber-300';
+        textColor = 'text-amber-700';
       }
     } else if (value < min) {
       statusColor = 'bg-amber-400';
-      textColor = 'text-amber-300';
+      textColor = 'text-amber-700';
     }
 
     const targetLabel = isUpperOnly
@@ -219,17 +244,17 @@ export const NutriBalanceGame: React.FC = () => {
 
     return (
       <div>
-        <div className="mb-1 flex items-center justify-between text-xs">
-          <span className="font-medium text-slate-300">{label}</span>
+        <div className="mb-1 flex items-center justify-between text-xs font-bold">
+          <span className="text-[#16203A]">{label}</span>
           <span>
-            <strong className={`font-mono ${textColor}`}>
+            <strong className={textColor}>
               {value}
               {unit}
             </strong>{' '}
-            <span className="text-slate-500">/ {targetLabel}</span>
+            <span className="font-semibold text-[#52607D]">/ {targetLabel}</span>
           </span>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+        <div className="h-3 overflow-hidden rounded-full border-2 border-[#16203A] bg-slate-100">
           <div
             className={`h-full rounded-full transition-all duration-300 ${statusColor}`}
             style={{ width: `${pct}%` }}
@@ -248,28 +273,26 @@ export const NutriBalanceGame: React.FC = () => {
       badgeToast={badgeToast}
       onClearBadgeToast={() => setBadgeToast([])}
     >
-      {/* Mission Banner */}
-      <div className="mb-5 rounded-2xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5">
+      {/* Mission Header */}
+      <div className="tactile-card-soft mb-5 rounded-3xl p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/15 px-3 py-0.5 text-xs font-semibold text-rose-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#16203A] bg-rose-200 px-3 py-0.5 text-xs font-bold text-rose-950">
               <HeartPulse className="h-3.5 w-3.5" />
               {config.profileLabel}
             </span>
-            <h2 className="mt-2 text-xl font-extrabold text-white">
+            <h2 className="mt-2 text-2xl font-bold text-[#16203A]">
               Level {currentLevel}: {config.title}
             </h2>
-            <p className="mt-1 text-xs text-slate-300 sm:text-sm">
+            <p className="mt-1 text-xs font-medium text-[#52607D] sm:text-sm">
               {config.description}
             </p>
           </div>
 
           {config.maxBudget !== undefined && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-right">
-              <p className="text-[11px] uppercase tracking-wider text-amber-300">
-                Batas Anggaran
-              </p>
-              <p className="font-mono text-base font-bold text-white">
+            <div className="rounded-2xl border-2 border-[#16203A] bg-amber-100 px-4 py-2 text-right">
+              <p className="text-xs font-bold text-amber-900">Batas anggaran</p>
+              <p className="font-display text-lg font-bold text-[#16203A]">
                 Rp {totals.cost.toLocaleString('id-ID')} / Rp{' '}
                 {config.maxBudget.toLocaleString('id-ID')}
               </p>
@@ -278,33 +301,37 @@ export const NutriBalanceGame: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Split Workspace */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Food Catalog */}
+        {/* Left: Tactile Food Menu Catalog */}
         <div className="lg:col-span-7">
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
-            {/* Category Tabs */}
+          <div className="tactile-card rounded-3xl p-5">
             <div className="mb-4 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setActiveCategory('all')}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                onClick={() => {
+                  playClick();
+                  setActiveCategory('all');
+                }}
+                className={`tactile-btn rounded-xl px-3.5 py-1.5 text-xs font-bold ${
                   activeCategory === 'all'
                     ? 'bg-rose-600 text-white'
-                    : 'border border-slate-800 bg-slate-950 text-slate-400 hover:text-white'
+                    : 'bg-slate-100 text-[#16203A]'
                 }`}
               >
-                Semua Menu
+                Semua menu
               </button>
               {(Object.keys(CATEGORY_LABELS) as FoodCategory[]).map((cat) => (
                 <button
                   key={cat}
                   type="button"
-                  onClick={() => setActiveCategory(cat)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                  onClick={() => {
+                    playClick();
+                    setActiveCategory(cat);
+                  }}
+                  className={`tactile-btn rounded-xl px-3.5 py-1.5 text-xs font-bold ${
                     activeCategory === cat
                       ? 'bg-rose-600 text-white'
-                      : 'border border-slate-800 bg-slate-950 text-slate-400 hover:text-white'
+                      : 'bg-slate-100 text-[#16203A]'
                   }`}
                 >
                   {CATEGORY_LABELS[cat]}
@@ -312,75 +339,74 @@ export const NutriBalanceGame: React.FC = () => {
               ))}
             </div>
 
-            {/* Menu Cards */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {filteredFoods.map((food) => {
                 const qty = tray[food.id] || 0;
                 return (
                   <div
                     key={food.id}
-                    className={`flex flex-col justify-between rounded-xl border p-3.5 transition ${
+                    className={`flex flex-col justify-between rounded-2xl border-2 p-3.5 transition ${
                       qty > 0
-                        ? 'border-rose-500/50 bg-rose-500/10'
-                        : 'border-slate-800 bg-slate-950/70 hover:border-slate-700'
+                        ? 'border-[#16203A] bg-rose-50 shadow-[0_3px_0_#16203A]'
+                        : 'border-slate-200 bg-[#FAFCFF] hover:border-[#16203A]'
                     }`}
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-2xl">{food.emoji}</span>
-                          <div>
-                            <p className="text-sm font-bold text-white">
-                              {food.name}
-                            </p>
-                            <p className="text-[11px] text-slate-400">
-                              Rp {food.cost.toLocaleString('id-ID')}
-                            </p>
-                          </div>
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#16203A] bg-white text-2xl">
+                          {food.emoji}
+                        </span>
+                        <div>
+                          <p className="text-sm font-extrabold text-[#16203A]">
+                            {food.name}
+                          </p>
+                          <p className="text-xs font-semibold text-[#52607D]">
+                            Rp {food.cost.toLocaleString('id-ID')}
+                          </p>
                         </div>
                       </div>
 
-                      <p className="mt-2 text-[11px] leading-snug text-slate-400">
+                      <p className="mt-2 text-xs leading-snug text-[#52607D]">
                         {food.note}
                       </p>
 
-                      <div className="mt-2.5 flex flex-wrap gap-1.5 text-[10px] font-semibold">
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-200">
+                      <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold">
+                        <span className="rounded-lg border border-slate-300 bg-white px-2 py-0.5 text-[#16203A]">
                           {food.calories} kcal
                         </span>
-                        <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-300">
-                          K: {food.carbs}g
+                        <span className="rounded-lg bg-sky-100 px-2 py-0.5 text-sky-900">
+                          K {food.carbs}g
                         </span>
-                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
-                          P: {food.protein}g
+                        <span className="rounded-lg bg-emerald-100 px-2 py-0.5 text-emerald-900">
+                          P {food.protein}g
                         </span>
-                        <span className="rounded bg-teal-500/15 px-1.5 py-0.5 text-teal-300">
-                          Serat: {food.fiber}g
+                        <span className="rounded-lg bg-lime-100 px-2 py-0.5 text-lime-900">
+                          Serat {food.fiber}g
                         </span>
                         {food.sugar > 0 && (
                           <span
-                            className={`rounded px-1.5 py-0.5 ${
+                            className={`rounded-lg px-2 py-0.5 ${
                               food.sugar >= 15
-                                ? 'bg-rose-500/20 text-rose-300'
-                                : 'bg-amber-500/15 text-amber-300'
+                                ? 'bg-rose-200 text-rose-950'
+                                : 'bg-amber-100 text-amber-900'
                             }`}
                           >
-                            Gula: {food.sugar}g
+                            Gula {food.sugar}g
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-end border-t border-slate-800/80 pt-2.5">
+                    <div className="mt-3 flex items-center justify-end border-t-2 border-slate-200 pt-2.5">
                       {qty === 0 ? (
                         <button
                           type="button"
                           disabled={Boolean(evaluation?.passed)}
                           onClick={() => updateItemQty(food, 1)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-rose-600 disabled:opacity-40"
+                          className="tactile-btn inline-flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#16203A] hover:bg-rose-100"
                         >
                           <Plus className="h-3.5 w-3.5" />
-                          Tambah ke Piring
+                          Tambah
                         </button>
                       ) : (
                         <div className="flex items-center gap-2">
@@ -388,11 +414,11 @@ export const NutriBalanceGame: React.FC = () => {
                             type="button"
                             disabled={Boolean(evaluation?.passed)}
                             onClick={() => updateItemQty(food, -1)}
-                            className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+                            className="tactile-btn rounded-xl bg-white p-1.5 text-[#16203A]"
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </button>
-                          <span className="min-w-[24px] text-center font-mono text-sm font-bold text-white">
+                          <span className="min-w-[24px] text-center font-display text-base font-bold text-[#16203A]">
                             {qty}
                           </span>
                           <button
@@ -402,7 +428,7 @@ export const NutriBalanceGame: React.FC = () => {
                               qty >= maxQtyPerItem
                             }
                             onClick={() => updateItemQty(food, 1)}
-                            className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+                            className="tactile-btn rounded-xl bg-rose-500 p-1.5 text-white"
                           >
                             <Plus className="h-3.5 w-3.5" />
                           </button>
@@ -416,32 +442,111 @@ export const NutriBalanceGame: React.FC = () => {
           </div>
         </div>
 
-        {/* Right: Tray & Live Nutrient Gauges */}
+        {/* Right: Visual "Isi Piringku" Plate + Live Gauges */}
         <div className="flex flex-col gap-4 lg:col-span-5">
-          {/* Nutrient Bars */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-200">
-                <Utensils className="h-4 w-4 text-rose-400" />
-                Indikator Nutrisi Real-Time
+          {/* Interactive Visual Isi Piringku Diagram */}
+          <div className="tactile-card rounded-3xl bg-[#FFFDF7] p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="flex items-center gap-2 text-base font-bold text-[#16203A]">
+                <Utensils className="h-4 w-4 text-rose-600" />
+                Visual Isi Piringku
               </h3>
               <button
                 type="button"
                 disabled={trayItems.length === 0 || Boolean(evaluation?.passed)}
                 onClick={() => {
+                  playClick();
                   setTray({});
                   setEvaluation(null);
                 }}
-                className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-rose-300 disabled:opacity-40"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#52607D] hover:text-rose-600 disabled:opacity-40"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Kosongkan
               </button>
             </div>
 
-            <div className="space-y-3">
+            {/* Segmented Physical Plate + Side Drink Glass */}
+            <div className="flex items-center justify-center gap-3">
+              <div className="grid h-44 w-44 shrink-0 grid-cols-2 grid-rows-2 overflow-hidden rounded-full border-4 border-[#16203A] bg-white shadow-[0_5px_0_#16203A]">
+                {/* Left Half: Sayur & Buah */}
+                <div className="row-span-2 flex flex-col items-center justify-center border-r-2 border-dashed border-slate-300 bg-emerald-50/80 p-2 text-center">
+                  <span className="text-[10px] font-extrabold text-emerald-800">
+                    Sayur & Buah
+                  </span>
+                  <div className="mt-1 flex flex-wrap justify-center gap-0.5 text-lg">
+                    {byCategory.sayur_buah.length > 0 ? (
+                      byCategory.sayur_buah.map(({ item, qty }) => (
+                        <span key={item.id} title={`${item.name} x${qty}`}>
+                          {item.emoji}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-[10px] text-slate-400">Kosong</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Top Right: Karbohidrat */}
+                <div className="flex flex-col items-center justify-center border-b-2 border-dashed border-slate-300 bg-amber-50/80 p-1.5 text-center">
+                  <span className="text-[10px] font-extrabold text-amber-800">
+                    Karbo
+                  </span>
+                  <div className="mt-0.5 flex flex-wrap justify-center gap-0.5 text-base">
+                    {byCategory.karbo.length > 0 ? (
+                      byCategory.karbo.map(({ item, qty }) => (
+                        <span key={item.id} title={`${item.name} x${qty}`}>
+                          {item.emoji}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-[10px] text-slate-400">—</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bottom Right: Protein */}
+                <div className="flex flex-col items-center justify-center bg-rose-50/80 p-1.5 text-center">
+                  <span className="text-[10px] font-extrabold text-rose-800">
+                    Lauk Protein
+                  </span>
+                  <div className="mt-0.5 flex flex-wrap justify-center gap-0.5 text-base">
+                    {byCategory.protein.length > 0 ? (
+                      byCategory.protein.map(({ item, qty }) => (
+                        <span key={item.id} title={`${item.name} x${qty}`}>
+                          {item.emoji}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-[10px] text-slate-400">—</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Side Drink & Snack Tray */}
+              <div className="flex min-h-[120px] w-28 flex-col items-center justify-center rounded-2xl border-2 border-[#16203A] bg-sky-50 p-2 text-center shadow-[0_3px_0_#16203A]">
+                <span className="text-[10px] font-extrabold text-sky-900">
+                  Minuman & Camilan
+                </span>
+                <div className="mt-1.5 flex flex-wrap justify-center gap-1 text-xl">
+                  {byCategory.minuman_snack.length > 0 ? (
+                    byCategory.minuman_snack.map(({ item, qty }) => (
+                      <span key={item.id} title={`${item.name} x${qty}`}>
+                        {item.emoji}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-[10px] text-slate-400">Belum ada</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Live Nutrient Gauges */}
+            <div className="mt-5 space-y-3">
               {renderRangeBar(
-                'Kalori Total',
+                'Kalori total',
                 totals.calories,
                 ' kcal',
                 config.minCalories,
@@ -455,9 +560,14 @@ export const NutriBalanceGame: React.FC = () => {
                 config.maxCarbs
               )}
               {renderRangeBar('Protein', totals.protein, 'g', config.minProtein)}
-              {renderRangeBar('Serat (Sayur/Buah)', totals.fiber, 'g', config.minFiber)}
               {renderRangeBar(
-                'Batas Gula',
+                'Serat (sayur & buah)',
+                totals.fiber,
+                'g',
+                config.minFiber
+              )}
+              {renderRangeBar(
+                'Batas gula',
                 totals.sugar,
                 'g',
                 config.maxSugar,
@@ -466,7 +576,7 @@ export const NutriBalanceGame: React.FC = () => {
               )}
               {config.maxBudget !== undefined &&
                 renderRangeBar(
-                  'Biaya Menu',
+                  'Biaya menu',
                   totals.cost,
                   '',
                   config.maxBudget,
@@ -475,58 +585,30 @@ export const NutriBalanceGame: React.FC = () => {
                 )}
             </div>
 
-            {/* Tray List */}
-            <div className="mt-5 border-t border-slate-800 pt-4">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Isi Piring Saat Ini ({trayItems.length} jenis)
-              </p>
-              {trayItems.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-slate-800 bg-slate-950/60 p-4 text-center text-xs text-slate-500">
-                  Belum ada makanan dipilih.
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {trayItems.map(({ item, qty }) => (
-                    <span
-                      key={item.id}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-200"
-                    >
-                      <span>{item.emoji}</span>
-                      <span>{item.name}</span>
-                      <strong className="text-rose-300">×{qty}</strong>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
             {!evaluation?.passed && (
               <button
                 type="button"
                 onClick={handleEvaluate}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-rose-500"
+                className="tactile-btn mt-5 w-full rounded-2xl bg-rose-600 px-4 py-3 text-sm font-bold text-white"
               >
-                Sajikan & Evaluasi Menu
-                <ArrowRight className="h-4 w-4" />
+                Sajikan dan evaluasi menu
               </button>
             )}
           </div>
 
-          {/* Evaluation Feedback */}
+          {/* Evaluation Card */}
           {evaluation && (
             <div
-              className={`rounded-2xl border p-5 ${
-                evaluation.passed
-                  ? 'border-emerald-500/40 bg-emerald-500/10'
-                  : 'border-amber-500/40 bg-amber-500/10'
+              className={`animate-pop tactile-card rounded-3xl p-5 ${
+                evaluation.passed ? 'bg-emerald-50' : 'bg-amber-50'
               }`}
             >
               {evaluation.passed ? (
                 <div>
-                  <div className="flex items-center gap-2 text-emerald-300">
+                  <div className="flex items-center gap-2 text-emerald-800">
                     <CheckCircle2 className="h-5 w-5" />
-                    <h4 className="text-base font-extrabold">
-                      Komposisi Gizi Level {currentLevel} Ideal!
+                    <h4 className="text-lg font-bold">
+                      Komposisi gizi Level {currentLevel} ideal!
                     </h4>
                   </div>
 
@@ -534,70 +616,73 @@ export const NutriBalanceGame: React.FC = () => {
                     {[1, 2, 3].map((s) => (
                       <Star
                         key={s}
-                        className={`h-6 w-6 ${
+                        className={`h-7 w-7 ${
                           s <= evaluation.stars
-                            ? 'fill-amber-400 text-amber-400'
-                            : 'text-slate-700'
+                            ? 'fill-amber-400 text-[#16203A]'
+                            : 'fill-slate-200 text-slate-400'
                         }`}
                       />
                     ))}
-                    <span className="ml-2 font-mono text-sm font-bold text-amber-300">
-                      +{evaluation.score} pts
+                    <span className="ml-2 font-display text-base font-bold text-amber-700">
+                      +{evaluation.score} poin
                     </span>
                   </div>
 
-                  <p className="rounded-xl bg-slate-950/60 p-3 text-xs leading-relaxed text-slate-200">
-                    <strong>Info Gizi:</strong> {config.eduTip}
+                  <p className="rounded-2xl border-2 border-[#16203A]/15 bg-white p-3 text-xs font-medium leading-relaxed text-[#16203A]">
+                    <strong>Info gizi:</strong> {config.eduTip}
                   </p>
 
                   <div className="mt-4 flex flex-wrap gap-2.5">
                     <button
                       type="button"
-                      onClick={() => resetLevel(currentLevel)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700"
+                      onClick={() => {
+                        playClick();
+                        resetLevel(currentLevel);
+                      }}
+                      className="tactile-btn inline-flex items-center gap-1.5 rounded-2xl bg-white px-4 py-2 text-xs font-bold text-[#16203A]"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      Racik Ulang
+                      Racik ulang
                     </button>
                     {currentLevel < 3 ? (
                       <button
                         type="button"
-                        onClick={() =>
-                          resetLevel((currentLevel + 1) as LevelNumber)
-                        }
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                        onClick={() => {
+                          playClick();
+                          resetLevel((currentLevel + 1) as LevelNumber);
+                        }}
+                        className="tactile-btn flex-1 rounded-2xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
                       >
                         Lanjut ke Level {currentLevel + 1}
-                        <ArrowRight className="h-4 w-4" />
                       </button>
                     ) : (
                       <Link
                         to="/"
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500"
+                        onClick={() => playClick()}
+                        className="tactile-btn flex flex-1 items-center justify-center rounded-2xl bg-blue-600 px-4 py-2 text-xs font-bold text-white"
                       >
-                        Kembali ke Portal Game
-                        <ArrowRight className="h-4 w-4" />
+                        Kembali ke portal
                       </Link>
                     )}
                   </div>
                 </div>
               ) : (
                 <div>
-                  <div className="mb-2 flex items-center gap-2 text-amber-300">
-                    <AlertTriangle className="h-5 w-5" />
-                    <h4 className="text-sm font-extrabold">
-                      Komposisi Belum Seimbang
+                  <div className="mb-2 flex items-center gap-2 text-amber-900">
+                    <AlertTriangle className="h-5 w-5 text-amber-600" />
+                    <h4 className="text-base font-bold">
+                      Komposisi belum seimbang
                     </h4>
                   </div>
-                  <ul className="space-y-1.5 text-xs text-slate-200">
+                  <ul className="space-y-1.5 text-xs font-semibold text-[#16203A]">
                     {evaluation.issues.map((issue, idx) => (
                       <li key={idx} className="flex items-start gap-2">
-                        <span className="text-amber-400">•</span>
+                        <span className="text-rose-600">•</span>
                         <span>{issue}</span>
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-3 rounded-lg bg-slate-950/60 p-2.5 text-[11px] text-slate-300">
+                  <p className="mt-3 rounded-xl border border-amber-300 bg-white p-2.5 text-xs font-medium text-[#52607D]">
                     <strong>Tips:</strong> {config.eduTip}
                   </p>
                 </div>

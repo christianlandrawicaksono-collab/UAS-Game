@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowRight,
   Bot,
   CheckCircle2,
   Flag,
@@ -18,6 +17,14 @@ import {
 import { GameShell } from '../../components/GameShell';
 import { useGamification } from '../../store/gamification';
 import type { LevelNumber } from '../../types/game';
+import {
+  celebrateWin,
+  playClick,
+  playCorrect,
+  playPop,
+  playStep,
+  playWrong
+} from '../../utils/sound';
 import {
   ALGO_PUZZLES,
   COMMAND_META,
@@ -39,6 +46,15 @@ const DIR_ROTATION_DEG: Record<Direction, number> = {
   E: 90,
   S: 180,
   W: 270
+};
+
+const TACTILE_CMD_COLORS: Record<SimpleCommandType | 'REPEAT', string> = {
+  MOVE: 'bg-sky-200 text-sky-950 hover:bg-sky-300',
+  LEFT: 'bg-amber-200 text-amber-950 hover:bg-amber-300',
+  RIGHT: 'bg-orange-200 text-orange-950 hover:bg-orange-300',
+  REPEAT: 'bg-violet-200 text-violet-950 hover:bg-violet-300',
+  IF_WALL_RIGHT: 'bg-emerald-200 text-emerald-950 hover:bg-emerald-300',
+  IF_WALL_LEFT: 'bg-teal-200 text-teal-950 hover:bg-teal-300'
 };
 
 function turnLeft(dir: Direction): Direction {
@@ -88,9 +104,9 @@ export const AlgoPathGame: React.FC = () => {
   const [program, setProgram] = useState<ProgramBlock[]>([]);
   const [activeRepeatId, setActiveRepeatId] = useState<string | null>(null);
 
-  const [robotPos, setRobotPos] = useState<Coord>({ r: 0, c: 0 });
+  const [robotPos, setRobotPos] = useState<Coord>({ r: 4, c: 0 });
   const [robotDir, setRobotDir] = useState<Direction>('E');
-  const [visitedTrail, setVisitedTrail] = useState<string[]>([]);
+  const [visitedTrail, setVisitedTrail] = useState<string[]>(['4,0']);
   const [isRunning, setIsRunning] = useState(false);
   const [activeExecStep, setActiveExecStep] = useState<{
     blockId: string;
@@ -108,6 +124,7 @@ export const AlgoPathGame: React.FC = () => {
   const [totalBlocksUsedInLevel, setTotalBlocksUsedInLevel] = useState(0);
   const [levelWon, setLevelWon] = useState(false);
   const [badgeToast, setBadgeToast] = useState<string[]>([]);
+  const [shakeKey, setShakeKey] = useState(0);
 
   const levelPuzzles = useMemo(
     () => ALGO_PUZZLES.filter((p) => p.level === currentLevel),
@@ -186,6 +203,8 @@ export const AlgoPathGame: React.FC = () => {
     if (isRunning || runStatus?.type === 'success') return;
     if (blocksUsed >= puzzle.maxBlocks) return;
 
+    playPop();
+
     if (cmd === 'REPEAT') {
       const newId = `rep-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       setProgram((prev) => [
@@ -221,6 +240,7 @@ export const AlgoPathGame: React.FC = () => {
 
   const handleRemoveBlock = (blockId: string) => {
     if (isRunning) return;
+    playClick();
     setProgram((prev) => prev.filter((b) => b.id !== blockId));
     if (activeRepeatId === blockId) {
       setActiveRepeatId(null);
@@ -230,6 +250,7 @@ export const AlgoPathGame: React.FC = () => {
 
   const handleRemoveChild = (blockId: string, childIdx: number) => {
     if (isRunning) return;
+    playClick();
     setProgram((prev) =>
       prev.map((b) =>
         b.id === blockId && b.type === 'REPEAT'
@@ -242,6 +263,7 @@ export const AlgoPathGame: React.FC = () => {
 
   const handleChangeRepeatCount = (blockId: string, delta: number) => {
     if (isRunning) return;
+    playClick();
     setProgram((prev) =>
       prev.map((b) =>
         b.id === blockId && b.type === 'REPEAT'
@@ -256,13 +278,15 @@ export const AlgoPathGame: React.FC = () => {
     if (isRunning) return;
     const steps = compileProgram(program);
     if (steps.length === 0) {
+      playWrong();
       setRunStatus({
         type: 'error',
-        message: 'Tambahkan minimal 1 blok perintah sebelum menjalankan robot!'
+        message: 'Tambahkan minimal 1 blok perintah sebelum menjalankan robot.'
       });
       return;
     }
 
+    playClick();
     resetRobotToStart(puzzle);
     setIsRunning(true);
 
@@ -273,12 +297,13 @@ export const AlgoPathGame: React.FC = () => {
 
     const executeNext = () => {
       if (stepIndex >= steps.length) {
+        playWrong();
         setIsRunning(false);
         setActiveExecStep(null);
         setRunStatus({
           type: 'error',
           message:
-            'Semua perintah selesai dijalankan, tetapi robot belum mencapai bendera tujuan.'
+            'Semua perintah selesai dijalankan, tetapi robot belum sampai ke bendera tujuan.'
         });
         return;
       }
@@ -287,9 +312,11 @@ export const AlgoPathGame: React.FC = () => {
       setActiveExecStep({ blockId: current.blockId, childIdx: current.childIdx });
 
       if (current.cmd === 'LEFT') {
+        playStep();
         dir = turnLeft(dir);
         setRobotDir(dir);
       } else if (current.cmd === 'RIGHT') {
+        playStep();
         dir = turnRight(dir);
         setRobotDir(dir);
       } else if (current.cmd === 'IF_WALL_RIGHT') {
@@ -298,6 +325,7 @@ export const AlgoPathGame: React.FC = () => {
           c: pos.c + DIR_DELTA[dir].c
         };
         if (isWallOrOut(ahead)) {
+          playStep();
           dir = turnRight(dir);
           setRobotDir(dir);
         }
@@ -307,6 +335,7 @@ export const AlgoPathGame: React.FC = () => {
           c: pos.c + DIR_DELTA[dir].c
         };
         if (isWallOrOut(ahead)) {
+          playStep();
           dir = turnLeft(dir);
           setRobotDir(dir);
         }
@@ -316,21 +345,25 @@ export const AlgoPathGame: React.FC = () => {
           c: pos.c + DIR_DELTA[dir].c
         };
         if (isWallOrOut(nextPos)) {
+          playWrong();
+          setShakeKey((k) => k + 1);
           setIsRunning(false);
           setActiveExecStep(null);
           setRunStatus({
             type: 'error',
             message:
-              'Robot menabrak tembok atau keluar area! Periksa arah belokan atau sensor tembok.'
+              'Robot menabrak tembok atau keluar area. Periksa arah belokan atau sensor tembok.'
           });
           return;
         }
+        playStep();
         pos = nextPos;
         trail.push(`${pos.r},${pos.c}`);
         setRobotPos(pos);
         setVisitedTrail([...trail]);
 
         if (pos.r === puzzle.goal.r && pos.c === puzzle.goal.c) {
+          playCorrect();
           setIsRunning(false);
           setActiveExecStep(null);
           const efficiencyBonus = Math.max(
@@ -344,7 +377,7 @@ export const AlgoPathGame: React.FC = () => {
           setTotalBlocksUsedInLevel((prev) => prev + blocksUsed);
           setRunStatus({
             type: 'success',
-            message: `Berhasil! Robot mencapai tujuan dengan ${blocksUsed} blok.`,
+            message: `Robot mencapai tujuan dengan ${blocksUsed} blok.`,
             gained
           });
           return;
@@ -352,13 +385,14 @@ export const AlgoPathGame: React.FC = () => {
       }
 
       stepIndex += 1;
-      timerRef.current = window.setTimeout(executeNext, 250);
+      timerRef.current = window.setTimeout(executeNext, 240);
     };
 
-    timerRef.current = window.setTimeout(executeNext, 200);
+    timerRef.current = window.setTimeout(executeNext, 180);
   };
 
   const handleNextStageOrFinish = () => {
+    playClick();
     if (stageIdx + 1 < levelPuzzles.length) {
       const nextPuzzle = levelPuzzles[stageIdx + 1];
       setStageIdx((s) => s + 1);
@@ -377,6 +411,7 @@ export const AlgoPathGame: React.FC = () => {
       if (unlocked.length > 0) {
         setBadgeToast(unlocked);
       }
+      celebrateWin();
       setLevelWon(true);
     }
   };
@@ -390,48 +425,51 @@ export const AlgoPathGame: React.FC = () => {
       badgeToast={badgeToast}
       onClearBadgeToast={() => setBadgeToast([])}
     >
-      {/* Top Info Strip */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 px-4 py-3">
+      {/* Top Mission Banner */}
+      <div className="tactile-card-soft mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-xs font-bold text-violet-300">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-xl border-2 border-[#16203A] bg-violet-200 px-2.5 py-0.5 text-xs font-extrabold text-violet-950">
               {puzzle.stageLabel} ({stageIdx + 1}/{levelPuzzles.length})
             </span>
-            <h2 className="text-base font-bold text-white">{puzzle.title}</h2>
+            <h2 className="text-lg font-bold text-[#16203A]">{puzzle.title}</h2>
           </div>
-          <p className="mt-0.5 text-xs text-slate-400">
-            Konsep: <strong className="text-slate-200">{puzzle.concept}</strong>{' '}
-            — {puzzle.description}
+          <p className="mt-1 text-xs font-medium text-[#52607D]">
+            Konsep: <strong className="text-[#16203A]">{puzzle.concept}</strong> —{' '}
+            {puzzle.description}
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => setShowHint((h) => !h)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-slate-700"
+          onClick={() => {
+            playClick();
+            setShowHint((h) => !h);
+          }}
+          className="tactile-btn inline-flex items-center gap-1.5 rounded-xl bg-amber-200 px-3.5 py-2 text-xs font-bold text-[#16203A]"
         >
           <HelpCircle className="h-4 w-4" />
-          {showHint ? 'Tutup Hint' : 'Lihat Hint'}
+          {showHint ? 'Sembunyikan petunjuk' : 'Buka petunjuk'}
         </button>
       </div>
 
       {showHint && (
-        <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-          <strong>Petunjuk Algoritma:</strong> {puzzle.hint}
+        <div className="animate-pop tactile-card-soft mb-5 rounded-2xl bg-amber-50 px-4 py-3 text-xs font-semibold text-[#16203A]">
+          <strong>Petunjuk algoritma:</strong> {puzzle.hint}
         </div>
       )}
 
       {levelWon ? (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-violet-500/20 text-violet-400">
+        <div className="animate-pop tactile-card rounded-3xl p-8 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#16203A] bg-violet-200 text-violet-900">
             <CheckCircle2 className="h-9 w-9" />
           </div>
-          <h2 className="text-2xl font-extrabold text-white">
-            Level {currentLevel} Tuntas!
+          <h2 className="text-3xl font-bold text-[#16203A]">
+            Level {currentLevel} tuntas!
           </h2>
-          <p className="mt-1 text-sm text-slate-300">
-            Seluruh misi algoritma Level {currentLevel} berhasil diselesaikan
-            dengan total {totalBlocksUsedInLevel} blok perintah.
+          <p className="mt-1 text-sm font-medium text-[#52607D]">
+            Seluruh misi algoritma selesai dengan total {totalBlocksUsedInLevel}{' '}
+            blok perintah.
           </p>
 
           <div className="my-5 flex justify-center gap-2">
@@ -445,19 +483,19 @@ export const AlgoPathGame: React.FC = () => {
               return (
                 <Star
                   key={s}
-                  className={`h-8 w-8 ${
+                  className={`h-9 w-9 ${
                     s <= earnedStars
-                      ? 'fill-amber-400 text-amber-400'
-                      : 'text-slate-700'
+                      ? 'fill-amber-400 text-[#16203A]'
+                      : 'fill-slate-200 text-slate-400'
                   }`}
                 />
               );
             })}
           </div>
 
-          <div className="mx-auto mb-6 max-w-xs rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-            <p className="text-xs text-slate-400">Skor Level</p>
-            <p className="font-mono text-2xl font-bold text-amber-300">
+          <div className="mx-auto mb-6 max-w-xs rounded-2xl border-2 border-[#16203A] bg-amber-50 p-3.5">
+            <p className="text-xs font-semibold text-[#52607D]">Skor level</p>
+            <p className="font-display text-3xl font-bold text-amber-700">
               {levelScore}
             </p>
           </div>
@@ -465,51 +503,63 @@ export const AlgoPathGame: React.FC = () => {
           <div className="flex flex-wrap justify-center gap-3">
             <button
               type="button"
-              onClick={() => resetLevel(currentLevel)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
+              onClick={() => {
+                playClick();
+                resetLevel(currentLevel);
+              }}
+              className="tactile-btn inline-flex items-center gap-2 rounded-2xl bg-slate-100 px-5 py-2.5 text-sm font-bold text-[#16203A]"
             >
               <RotateCcw className="h-4 w-4" />
-              Main Lagi
+              Main lagi
             </button>
             {currentLevel < 3 ? (
               <button
                 type="button"
-                onClick={() => resetLevel((currentLevel + 1) as LevelNumber)}
-                className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500"
+                onClick={() => {
+                  playClick();
+                  resetLevel((currentLevel + 1) as LevelNumber);
+                }}
+                className="tactile-btn inline-flex items-center gap-2 rounded-2xl bg-violet-600 px-5 py-2.5 text-sm font-bold text-white"
               >
                 Lanjut ke Level {currentLevel + 1}
-                <ArrowRight className="h-4 w-4" />
               </button>
             ) : (
               <Link
                 to="/"
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500"
+                onClick={() => playClick()}
+                className="tactile-btn inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white"
               >
-                Kembali ke Portal Game
-                <ArrowRight className="h-4 w-4" />
+                Kembali ke portal
               </Link>
             )}
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left: Interactive Grid World */}
+          {/* Left: Blueprint Tactile Grid */}
           <div className="lg:col-span-6">
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
-              <div className="mb-3 flex items-center justify-between text-xs text-slate-400">
-                <span>Arena Simulasi ({puzzle.rows}×{puzzle.cols})</span>
+            <div
+              key={shakeKey}
+              className={`tactile-card rounded-3xl p-5 ${
+                runStatus?.type === 'error' ? 'animate-shake' : ''
+              }`}
+            >
+              <div className="mb-3 flex items-center justify-between text-xs font-bold text-[#52607D]">
+                <span>
+                  Papan arena ({puzzle.rows} × {puzzle.cols})
+                </span>
                 <span className="flex items-center gap-3">
-                  <span className="flex items-center gap-1">
-                    <Bot className="h-3.5 w-3.5 text-violet-400" /> Robot
+                  <span className="flex items-center gap-1 text-violet-700">
+                    <Bot className="h-4 w-4" /> Robot
                   </span>
-                  <span className="flex items-center gap-1">
-                    <Flag className="h-3.5 w-3.5 text-emerald-400" /> Tujuan
+                  <span className="flex items-center gap-1 text-emerald-700">
+                    <Flag className="h-4 w-4" /> Tujuan
                   </span>
                 </span>
               </div>
 
               <div
-                className="mx-auto grid aspect-square max-w-[400px] gap-1.5 rounded-xl border border-slate-800 bg-slate-950 p-2.5"
+                className="mx-auto grid aspect-square max-w-[400px] gap-1.5 rounded-2xl border-2 border-[#16203A] bg-[#E8EEFF] p-2.5"
                 style={{
                   gridTemplateColumns: `repeat(${puzzle.cols}, minmax(0, 1fr))`
                 }}
@@ -528,25 +578,25 @@ export const AlgoPathGame: React.FC = () => {
                     return (
                       <div
                         key={`${r}-${c}`}
-                        className={`relative flex items-center justify-center rounded-lg border transition ${
+                        className={`relative flex items-center justify-center rounded-xl border-2 transition ${
                           isWall
-                            ? 'border-slate-700 bg-slate-800'
+                            ? 'border-[#16203A] bg-slate-700 shadow-[inset_0_-3px_0_#0f172a]'
                             : isGoal
-                              ? 'border-emerald-500/50 bg-emerald-500/15'
+                              ? 'border-emerald-700 bg-emerald-200'
                               : isVisited
-                                ? 'border-violet-500/30 bg-violet-500/10'
-                                : 'border-slate-800/80 bg-slate-900/70'
+                                ? 'border-violet-400 bg-violet-100'
+                                : 'border-slate-300 bg-white'
                         }`}
                       >
                         {isWall && (
-                          <div className="h-4 w-4 rounded-sm bg-slate-600/80" />
+                          <div className="h-3.5 w-3.5 rounded-sm bg-slate-500/70" />
                         )}
                         {isGoal && !isRobot && (
-                          <Flag className="h-6 w-6 text-emerald-400" />
+                          <Flag className="h-6 w-6 fill-emerald-500 text-[#16203A]" />
                         )}
                         {isRobot && (
                           <div
-                            className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 text-white shadow-lg transition-transform duration-200"
+                            className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#16203A] bg-violet-600 text-white shadow-[0_3px_0_#16203A] transition-transform duration-200"
                             style={{
                               transform: `rotate(${DIR_ROTATION_DEG[robotDir]}deg)`
                             }}
@@ -560,34 +610,27 @@ export const AlgoPathGame: React.FC = () => {
                 )}
               </div>
 
-              {/* Run Result Banner */}
               {runStatus && (
                 <div
-                  className={`mt-4 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
+                  className={`animate-pop mt-4 flex flex-col gap-3 rounded-2xl border-2 p-4 sm:flex-row sm:items-center sm:justify-between ${
                     runStatus.type === 'success'
-                      ? 'border-emerald-500/40 bg-emerald-500/10'
-                      : 'border-rose-500/40 bg-rose-500/10'
+                      ? 'border-emerald-700 bg-emerald-50'
+                      : 'border-rose-700 bg-rose-50'
                   }`}
                 >
-                  <div className="flex items-start gap-2.5 text-xs">
+                  <div className="flex items-start gap-2.5 text-xs font-semibold">
                     {runStatus.type === 'success' ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                     ) : (
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                     )}
                     <div>
-                      <p
-                        className={`font-bold ${
-                          runStatus.type === 'success'
-                            ? 'text-emerald-200'
-                            : 'text-rose-200'
-                        }`}
-                      >
+                      <p className="font-extrabold text-[#16203A]">
                         {runStatus.message}
                       </p>
                       {runStatus.gained !== undefined && (
-                        <p className="mt-0.5 text-emerald-300">
-                          +{runStatus.gained} poin (Target optimal:{' '}
+                        <p className="mt-0.5 text-emerald-800">
+                          +{runStatus.gained} poin (Target hemat:{' '}
                           {puzzle.optimalBlocks} blok)
                         </p>
                       )}
@@ -598,12 +641,11 @@ export const AlgoPathGame: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleNextStageOrFinish}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                      className="tactile-btn shrink-0 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
                     >
                       {stageIdx + 1 < levelPuzzles.length
-                        ? 'Misi Berikutnya'
-                        : 'Selesaikan Level'}
-                      <ArrowRight className="h-3.5 w-3.5" />
+                        ? 'Lanjut misi berikutnya'
+                        : 'Selesaikan level'}
                     </button>
                   )}
                 </div>
@@ -611,39 +653,41 @@ export const AlgoPathGame: React.FC = () => {
             </div>
           </div>
 
-          {/* Right: Block Palette + Program Builder */}
+          {/* Right: Tactile Block Palette + Program Workspace */}
           <div className="flex flex-col gap-4 lg:col-span-6">
-            {/* Command Palette */}
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-              <div className="mb-2.5 flex items-center justify-between">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                  Palet Blok Perintah
+            <div className="tactile-card rounded-3xl p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#16203A]">
+                  Palet blok perintah
                 </h3>
                 <span
-                  className={`font-mono text-xs font-bold ${
+                  className={`rounded-xl border-2 border-[#16203A] px-2.5 py-0.5 text-xs font-extrabold ${
                     blocksUsed >= puzzle.maxBlocks
-                      ? 'text-rose-400'
-                      : 'text-slate-300'
+                      ? 'bg-rose-200 text-rose-950'
+                      : 'bg-slate-100 text-[#16203A]'
                   }`}
                 >
-                  Blok: {blocksUsed} / {puzzle.maxBlocks}
+                  Terpakai {blocksUsed} / {puzzle.maxBlocks} blok
                 </span>
               </div>
 
               {activeRepeatId && (
-                <div className="mb-3 flex items-center justify-between rounded-lg border border-violet-500/40 bg-violet-500/15 px-3 py-1.5 text-xs text-violet-200">
-                  <span>Mode isi di dalam blok Repeat aktif</span>
+                <div className="mb-3 flex items-center justify-between rounded-xl border-2 border-violet-700 bg-violet-100 px-3 py-1.5 text-xs font-bold text-violet-950">
+                  <span>Menambahkan blok ke dalam Repeat aktif</span>
                   <button
                     type="button"
-                    onClick={() => setActiveRepeatId(null)}
-                    className="font-bold underline hover:text-white"
+                    onClick={() => {
+                      playClick();
+                      setActiveRepeatId(null);
+                    }}
+                    className="underline hover:text-violet-700"
                   >
-                    Kembali ke Program Utama
+                    Keluar dari loop
                   </button>
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 {puzzle.allowedCommands.map((cmd) => {
                   const meta = COMMAND_META[cmd];
                   const disabled =
@@ -659,7 +703,7 @@ export const AlgoPathGame: React.FC = () => {
                       disabled={disabled}
                       onClick={() => handleAddCommand(cmd)}
                       title={meta.desc}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 ${meta.color}`}
+                      className={`tactile-btn flex items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-xs font-extrabold ${TACTILE_CMD_COLORS[cmd]}`}
                     >
                       <Plus className="h-3.5 w-3.5" />
                       {meta.short}
@@ -669,22 +713,22 @@ export const AlgoPathGame: React.FC = () => {
               </div>
             </div>
 
-            {/* Program Workspace */}
-            <div className="flex flex-1 flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+            <div className="tactile-card flex flex-1 flex-col justify-between rounded-3xl p-4">
               <div>
                 <div className="mb-3 flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Susunan Algoritma
+                  <h3 className="text-sm font-bold text-[#16203A]">
+                    Susunan algoritma
                   </h3>
                   <button
                     type="button"
                     disabled={isRunning || program.length === 0}
                     onClick={() => {
+                      playClick();
                       setProgram([]);
                       setActiveRepeatId(null);
                       resetRobotToStart();
                     }}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-rose-300 disabled:opacity-40"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#52607D] hover:text-rose-600 disabled:opacity-40"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Bersihkan
@@ -692,8 +736,8 @@ export const AlgoPathGame: React.FC = () => {
                 </div>
 
                 {program.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-800 bg-slate-950/60 p-6 text-center text-xs text-slate-500">
-                    Klik blok perintah di atas untuk menyusun algoritma robot.
+                  <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs font-semibold text-[#52607D]">
+                    Klik blok perintah di atas untuk menyusun langkah robot.
                   </div>
                 ) : (
                   <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
@@ -703,22 +747,24 @@ export const AlgoPathGame: React.FC = () => {
                         return (
                           <div
                             key={block.id}
-                            onClick={() =>
-                              !isRunning &&
-                              setActiveRepeatId(isTarget ? null : block.id)
-                            }
-                            className={`cursor-pointer rounded-xl border p-3 transition ${
+                            onClick={() => {
+                              if (!isRunning) {
+                                playClick();
+                                setActiveRepeatId(isTarget ? null : block.id);
+                              }
+                            }}
+                            className={`cursor-pointer rounded-2xl border-2 p-3 transition ${
                               isTarget
-                                ? 'border-violet-400 bg-violet-500/15 ring-1 ring-violet-400/50'
-                                : 'border-violet-500/40 bg-violet-950/30'
+                                ? 'border-[#16203A] bg-violet-200 ring-4 ring-violet-400/30'
+                                : 'border-[#16203A] bg-violet-100'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 text-xs font-bold text-violet-200">
-                                <span className="text-slate-500">#{idx + 1}</span>
+                              <div className="flex items-center gap-2 text-xs font-extrabold text-violet-950">
+                                <span className="opacity-60">#{idx + 1}</span>
                                 <span>Repeat</span>
                                 <div
-                                  className="inline-flex items-center rounded-lg border border-violet-500/40 bg-slate-950"
+                                  className="inline-flex items-center rounded-xl border-2 border-[#16203A] bg-white"
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   <button
@@ -727,11 +773,11 @@ export const AlgoPathGame: React.FC = () => {
                                     onClick={() =>
                                       handleChangeRepeatCount(block.id, -1)
                                     }
-                                    className="px-2 py-0.5 text-slate-300 hover:text-white"
+                                    className="px-2 py-0.5 text-[#16203A] hover:bg-slate-100"
                                   >
                                     -
                                   </button>
-                                  <span className="px-2 font-mono text-amber-300">
+                                  <span className="px-2 text-blue-700">
                                     {block.count}x
                                   </span>
                                   <button
@@ -740,7 +786,7 @@ export const AlgoPathGame: React.FC = () => {
                                     onClick={() =>
                                       handleChangeRepeatCount(block.id, 1)
                                     }
-                                    className="px-2 py-0.5 text-slate-300 hover:text-white"
+                                    className="px-2 py-0.5 text-[#16203A] hover:bg-slate-100"
                                   >
                                     +
                                   </button>
@@ -754,16 +800,16 @@ export const AlgoPathGame: React.FC = () => {
                                   e.stopPropagation();
                                   handleRemoveBlock(block.id);
                                 }}
-                                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-rose-300"
+                                className="rounded-lg p-1 text-violet-900 hover:bg-white/60"
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
                             </div>
 
-                            <div className="mt-2 space-y-1.5 border-l-2 border-violet-500/40 pl-3">
+                            <div className="mt-2 space-y-1.5 border-l-4 border-[#16203A]/25 pl-3">
                               {block.children.length === 0 ? (
-                                <p className="text-[11px] italic text-violet-300/70">
-                                  Klik blok ini lalu pilih perintah untuk diisi di dalam loop...
+                                <p className="text-xs italic text-violet-900/70">
+                                  Klik blok ini lalu pilih perintah untuk diisi di dalam loop.
                                 </p>
                               ) : (
                                 block.children.map((child, cIdx) => {
@@ -773,11 +819,11 @@ export const AlgoPathGame: React.FC = () => {
                                   return (
                                     <div
                                       key={cIdx}
-                                      className={`flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
-                                        COMMAND_META[child].color
+                                      className={`flex items-center justify-between rounded-xl border-2 border-[#16203A] px-2.5 py-1.5 text-xs font-bold ${
+                                        TACTILE_CMD_COLORS[child]
                                       } ${
                                         isExecuting
-                                          ? 'ring-2 ring-amber-400'
+                                          ? 'ring-4 ring-amber-400'
                                           : ''
                                       }`}
                                     >
@@ -789,7 +835,7 @@ export const AlgoPathGame: React.FC = () => {
                                           e.stopPropagation();
                                           handleRemoveChild(block.id, cIdx);
                                         }}
-                                        className="text-slate-300 hover:text-white"
+                                        className="rounded p-0.5 hover:bg-white/60"
                                       >
                                         <X className="h-3 w-3" />
                                       </button>
@@ -802,14 +848,13 @@ export const AlgoPathGame: React.FC = () => {
                         );
                       }
 
-                      const isExecuting =
-                        activeExecStep?.blockId === block.id;
+                      const isExecuting = activeExecStep?.blockId === block.id;
                       return (
                         <div
                           key={block.id}
-                          className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-bold ${
-                            COMMAND_META[block.type].color
-                          } ${isExecuting ? 'ring-2 ring-amber-400' : ''}`}
+                          className={`flex items-center justify-between rounded-2xl border-2 border-[#16203A] px-3 py-2 text-xs font-extrabold ${
+                            TACTILE_CMD_COLORS[block.type]
+                          } ${isExecuting ? 'ring-4 ring-amber-400' : ''}`}
                         >
                           <span>
                             <span className="mr-2 opacity-60">#{idx + 1}</span>
@@ -819,7 +864,7 @@ export const AlgoPathGame: React.FC = () => {
                             type="button"
                             disabled={isRunning}
                             onClick={() => handleRemoveBlock(block.id)}
-                            className="rounded p-0.5 hover:bg-black/20"
+                            className="rounded p-0.5 hover:bg-white/50"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
@@ -830,37 +875,42 @@ export const AlgoPathGame: React.FC = () => {
                 )}
               </div>
 
-              {/* Execution Controls */}
-              <div className="mt-4 flex gap-2.5 border-t border-slate-800 pt-4">
+              <div className="mt-4 flex gap-2.5 border-t-2 border-slate-200 pt-4">
                 {isRunning ? (
                   <button
                     type="button"
-                    onClick={() => resetRobotToStart()}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-500"
+                    onClick={() => {
+                      playClick();
+                      resetRobotToStart();
+                    }}
+                    className="tactile-btn flex flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white"
                   >
                     <Square className="h-4 w-4 fill-current" />
-                    Hentikan & Reset Posisi
+                    Hentikan robot
                   </button>
                 ) : (
                   <button
                     type="button"
                     disabled={runStatus?.type === 'success'}
                     onClick={handleRunProgram}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-violet-500 disabled:opacity-40"
+                    className="tactile-btn flex flex-1 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 py-2.5 text-sm font-bold text-white"
                   >
                     <Play className="h-4 w-4 fill-current" />
-                    Jalankan Algoritma
+                    Jalankan robot
                   </button>
                 )}
 
                 <button
                   type="button"
                   disabled={isRunning}
-                  onClick={() => resetRobotToStart()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40"
+                  onClick={() => {
+                    playClick();
+                    resetRobotToStart();
+                  }}
+                  className="tactile-btn inline-flex items-center gap-1.5 rounded-2xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-[#16203A]"
                 >
                   <RotateCcw className="h-4 w-4" />
-                  Reset Posisi
+                  Reset posisi
                 </button>
               </div>
             </div>

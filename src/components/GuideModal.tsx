@@ -1,6 +1,8 @@
 import React from 'react';
-import { BookOpen, CheckCircle2, Target, X } from 'lucide-react';
+import { CheckCircle2, Target, X } from 'lucide-react';
 import type { GameMetadata } from '../types/game';
+import { playClick } from '../utils/sound';
+import { GameArt } from './GameArt';
 
 interface GuideModalProps {
   game: GameMetadata;
@@ -8,78 +10,84 @@ interface GuideModalProps {
   onClose: () => void;
 }
 
-export const GuideModal: React.FC<GuideModalProps> = ({ game, isOpen, onClose }) => {
+export const GuideModal: React.FC<GuideModalProps> = ({
+  game,
+  isOpen,
+  onClose
+}) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
-      <div className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#16203A]/55 p-4 backdrop-blur-xs">
+      <div className="animate-pop tactile-card relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl p-6">
         <button
-          onClick={onClose}
+          type="button"
+          onClick={() => {
+            playClick();
+            onClose();
+          }}
           aria-label="Tutup panduan"
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+          className="tactile-btn absolute right-4 top-4 rounded-xl bg-slate-100 p-2 text-[#16203A]"
         >
-          <X className="h-5 w-5" />
+          <X className="h-4 w-4" />
         </button>
 
-        <div className="mb-4 flex items-center gap-3">
-          <div
-            className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${game.accentGradient} text-white shadow-lg`}
-          >
-            <BookOpen className="h-5 w-5" />
-          </div>
+        <div className="mb-5 flex items-center gap-4">
+          <GameArt gameId={game.id} className="h-16 w-16 shrink-0" />
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-              Panduan Singkat & Materi
+            <p className="text-sm font-semibold text-[#52607D]">
+              Panduan bermain
             </p>
-            <h2 className="text-xl font-bold text-white">{game.title}</h2>
+            <h2 className="text-2xl font-bold text-[#16203A]">{game.title}</h2>
           </div>
         </div>
 
         <div className="space-y-5">
-          <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4">
-            <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-indigo-300">
-              <Target className="h-4 w-4" />
-              Tujuan Pembelajaran (Serious Goal)
+          <div className="rounded-2xl border-2 border-[#16203A] bg-blue-50 p-4">
+            <div className="mb-1.5 flex items-center gap-2 text-sm font-bold text-blue-900">
+              <Target className="h-4 w-4 text-blue-600" />
+              Tujuan pembelajaran
             </div>
-            <p className="text-sm leading-relaxed text-slate-200">{game.seriousGoal}</p>
+            <p className="text-sm leading-relaxed text-[#16203A]">
+              {game.seriousGoal}
+            </p>
           </div>
 
           <div>
-            <h3 className="mb-2.5 text-sm font-semibold uppercase tracking-wider text-slate-300">
-              Cara Bermain
+            <h3 className="mb-2.5 text-base font-bold text-[#16203A]">
+              Langkah bermain
             </h3>
             <ol className="space-y-2">
               {game.guideSteps.map((step, idx) => (
                 <li
                   key={idx}
-                  className="flex items-start gap-2.5 rounded-lg bg-slate-800/60 p-3 text-sm text-slate-200"
+                  className="flex items-start gap-3 rounded-2xl border-2 border-slate-200 bg-slate-50 p-3 text-sm text-[#16203A]"
                 >
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-700 text-xs font-bold text-white">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#16203A] bg-amber-300 text-xs font-extrabold text-[#16203A]">
                     {idx + 1}
                   </span>
-                  <span>{step}</span>
+                  <span className="leading-relaxed">{step}</span>
                 </li>
               ))}
             </ol>
           </div>
 
           <div>
-            <h3 className="mb-2.5 text-sm font-semibold uppercase tracking-wider text-slate-300">
-              Tingkatan Level (1 – 3)
+            <h3 className="mb-2.5 text-base font-bold text-[#16203A]">
+              Tiga tingkat kesulitan
             </h3>
             <div className="space-y-2">
               {game.levels.map((lvl) => (
                 <div
                   key={lvl.level}
-                  className="flex items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/60 p-3"
+                  className="flex items-start gap-2.5 rounded-2xl border-2 border-slate-200 bg-white p-3"
                 >
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                   <div>
-                    <p className="text-sm font-semibold text-white">
+                    <p className="text-sm font-bold text-[#16203A]">
                       Level {lvl.level}: {lvl.title}
                     </p>
-                    <p className="text-xs text-slate-400">{lvl.description}</p>
+                    <p className="text-xs text-[#52607D]">{lvl.description}</p>
                   </div>
                 </div>
               ))}
@@ -89,10 +97,14 @@ export const GuideModal: React.FC<GuideModalProps> = ({ game, isOpen, onClose })
 
         <div className="mt-6 flex justify-end">
           <button
-            onClick={onClose}
-            className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
+            type="button"
+            onClick={() => {
+              playClick();
+              onClose();
+            }}
+            className="tactile-btn rounded-2xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white"
           >
-            Mengerti, Mulai Bermain
+            Siap bermain
           </button>
         </div>
       </div>

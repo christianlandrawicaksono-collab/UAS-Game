@@ -5,6 +5,11 @@ node_modules/
 dist/
 dist-ssr/
 
+# Submission archives & local agent/planning notes
+*.zip
+.agents/
+redesign-plan.md
+
 # Local env files
 .env
 .env.local

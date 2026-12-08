@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowRight,
   CheckCircle2,
   Clock,
   Heart,
@@ -18,6 +17,13 @@ import {
 import { GameShell } from '../../components/GameShell';
 import { useGamification } from '../../store/gamification';
 import type { LevelNumber } from '../../types/game';
+import {
+  celebrateWin,
+  playClick,
+  playCorrect,
+  playPop,
+  playWrong
+} from '../../utils/sound';
 import {
   CYBER_SCENARIOS,
   type CyberScenario,
@@ -45,6 +51,7 @@ export const CyberShieldGame: React.FC = () => {
   const [timeLeft, setTimeLeft] = useState(LEVEL_3_SECONDS);
   const [levelFinished, setLevelFinished] = useState<'won' | 'lost' | null>(null);
   const [badgeToast, setBadgeToast] = useState<string[]>([]);
+  const [shakeKey, setShakeKey] = useState(0);
 
   const levelScenarios = useMemo(
     () => CYBER_SCENARIOS.filter((s) => s.level === currentLevel),
@@ -66,13 +73,14 @@ export const CyberShieldGame: React.FC = () => {
     setLevelFinished(null);
   }, []);
 
-  // Timer specifically for Level 3
   useEffect(() => {
     if (currentLevel !== 3 || answerResult !== null || levelFinished !== null) {
       return;
     }
 
     if (timeLeft <= 0) {
+      playWrong();
+      setShakeKey((k) => k + 1);
       setLives((prev) => prev - 1);
       setStreak(0);
       setAnswerResult({
@@ -98,7 +106,10 @@ export const CyberShieldGame: React.FC = () => {
     setInspectedZones((prev) => [...prev, zoneId]);
     const zone = activeScenario.zones.find((z) => z.id === zoneId);
     if (zone?.isSuspicious) {
+      playPop();
       setScore((prev) => prev + 20);
+    } else {
+      playClick();
     }
   };
 
@@ -109,6 +120,7 @@ export const CyberShieldGame: React.FC = () => {
     let pointsGained = 0;
 
     if (isCorrect) {
+      playCorrect();
       const nextStreak = streak + 1;
       const clueBonus =
         activeScenario.verdict === 'phishing'
@@ -123,6 +135,8 @@ export const CyberShieldGame: React.FC = () => {
       setStreak(nextStreak);
       setCorrectCount((prev) => prev + 1);
     } else {
+      playWrong();
+      setShakeKey((k) => k + 1);
       setStreak(0);
       setLives((prev) => prev - 1);
     }
@@ -135,6 +149,7 @@ export const CyberShieldGame: React.FC = () => {
   };
 
   const handleNextCase = () => {
+    playClick();
     if (lives <= 0) {
       setLevelFinished('lost');
       return;
@@ -152,15 +167,16 @@ export const CyberShieldGame: React.FC = () => {
       if (unlocked.length > 0) {
         setBadgeToast(unlocked);
       }
+      celebrateWin();
       setLevelFinished('won');
     }
   };
 
   const getChannelIcon = (channel: CyberScenario['channel']) => {
-    if (channel === 'Email') return <Mail className="h-4 w-4 text-cyan-400" />;
+    if (channel === 'Email') return <Mail className="h-4 w-4 text-blue-600" />;
     if (channel === 'Chat / WA')
-      return <MessageSquare className="h-4 w-4 text-emerald-400" />;
-    return <Smartphone className="h-4 w-4 text-amber-400" />;
+      return <MessageSquare className="h-4 w-4 text-emerald-600" />;
+    return <Smartphone className="h-4 w-4 text-amber-600" />;
   };
 
   return (
@@ -173,25 +189,25 @@ export const CyberShieldGame: React.FC = () => {
       badgeToast={badgeToast}
       onClearBadgeToast={() => setBadgeToast([])}
     >
-      {/* Status Bar */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 px-4 py-3">
+      {/* Status Strip */}
+      <div className="tactile-card-soft mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
         <div className="flex items-center gap-4">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5" aria-label="Sisa nyawa">
             {Array.from({ length: 3 }).map((_, i) => (
               <Heart
                 key={i}
                 className={`h-5 w-5 transition ${
                   i < lives
-                    ? 'fill-rose-500 text-rose-500'
-                    : 'text-slate-700'
+                    ? 'fill-rose-500 text-[#16203A]'
+                    : 'fill-slate-200 text-slate-400'
                 }`}
               />
             ))}
           </div>
-          <div className="text-xs font-semibold text-slate-300">
-            Kasus {Math.min(caseIndex + 1, levelScenarios.length)} /{' '}
+          <span className="rounded-xl border-2 border-[#16203A] bg-blue-100 px-3 py-1 text-xs font-bold text-[#16203A]">
+            Kasus {Math.min(caseIndex + 1, levelScenarios.length)} dari{' '}
             {levelScenarios.length}
-          </div>
+          </span>
         </div>
 
         <div className="flex items-center gap-4">
@@ -199,48 +215,47 @@ export const CyberShieldGame: React.FC = () => {
             <div className="flex items-center gap-2">
               <Clock
                 className={`h-4 w-4 ${
-                  timeLeft <= 8 ? 'animate-pulse text-rose-400' : 'text-cyan-400'
+                  timeLeft <= 8 ? 'animate-pulse text-rose-600' : 'text-blue-600'
                 }`}
               />
-              <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-800">
+              <div className="h-3 w-24 overflow-hidden rounded-full border-2 border-[#16203A] bg-slate-100">
                 <div
                   className={`h-full transition-all duration-500 ${
                     timeLeft <= 8
                       ? 'bg-rose-500'
                       : timeLeft <= 15
                         ? 'bg-amber-400'
-                        : 'bg-cyan-400'
+                        : 'bg-blue-500'
                   }`}
                   style={{ width: `${(timeLeft / LEVEL_3_SECONDS) * 100}%` }}
                 />
               </div>
-              <span className="font-mono text-xs font-bold text-white">
-                {timeLeft}s
+              <span className="text-xs font-extrabold text-[#16203A]">
+                {timeLeft}d
               </span>
             </div>
           )}
 
-          <div className="hidden items-center gap-1.5 text-xs text-slate-400 sm:flex">
-            <Search className="h-3.5 w-3.5 text-cyan-400" />
-            Klik area pesan untuk memeriksa petunjuk (+20 pts/bukti)
+          <div className="hidden items-center gap-1.5 text-xs font-semibold text-[#52607D] sm:flex">
+            <Search className="h-4 w-4 text-blue-600" />
+            Klik bagian pesan untuk mencari petunjuk (+20 poin per bukti)
           </div>
         </div>
       </div>
 
-      {/* Finished Screen (Won / Lost) */}
       {levelFinished !== null ? (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 text-center">
+        <div className="animate-pop tactile-card rounded-3xl p-8 text-center">
           {levelFinished === 'won' ? (
             <>
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-400">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#16203A] bg-emerald-200 text-emerald-900">
                 <ShieldCheck className="h-9 w-9" />
               </div>
-              <h2 className="text-2xl font-extrabold text-white">
-                Level {currentLevel} Selesai!
+              <h2 className="text-3xl font-bold text-[#16203A]">
+                Level {currentLevel} selesai!
               </h2>
-              <p className="mt-1 text-sm text-slate-300">
-                Kamu berhasil menganalisis {correctCount} dari{' '}
-                {levelScenarios.length} pesan dengan tepat.
+              <p className="mt-1 text-sm font-medium text-[#52607D]">
+                Kamu menganalisis {correctCount} dari {levelScenarios.length}{' '}
+                pesan dengan tepat.
               </p>
 
               <div className="my-5 flex justify-center gap-2">
@@ -251,10 +266,10 @@ export const CyberShieldGame: React.FC = () => {
                   return (
                     <Star
                       key={s}
-                      className={`h-8 w-8 ${
+                      className={`h-9 w-9 ${
                         s <= earnedStars
-                          ? 'fill-amber-400 text-amber-400'
-                          : 'text-slate-700'
+                          ? 'fill-amber-400 text-[#16203A]'
+                          : 'fill-slate-200 text-slate-400'
                       }`}
                     />
                   );
@@ -262,15 +277,17 @@ export const CyberShieldGame: React.FC = () => {
               </div>
 
               <div className="mx-auto mb-6 grid max-w-md grid-cols-2 gap-3 text-left">
-                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-                  <p className="text-xs text-slate-400">Skor Level</p>
-                  <p className="font-mono text-xl font-bold text-amber-300">
+                <div className="rounded-2xl border-2 border-[#16203A] bg-amber-50 p-3.5">
+                  <p className="text-xs font-semibold text-[#52607D]">
+                    Skor level
+                  </p>
+                  <p className="font-display text-2xl font-bold text-amber-700">
                     {score}
                   </p>
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-                  <p className="text-xs text-slate-400">Akurasi</p>
-                  <p className="font-mono text-xl font-bold text-emerald-400">
+                <div className="rounded-2xl border-2 border-[#16203A] bg-emerald-50 p-3.5">
+                  <p className="text-xs font-semibold text-[#52607D]">Akurasi</p>
+                  <p className="font-display text-2xl font-bold text-emerald-700">
                     {Math.round((correctCount / levelScenarios.length) * 100)}%
                   </p>
                 </div>
@@ -278,48 +295,57 @@ export const CyberShieldGame: React.FC = () => {
 
               <div className="flex flex-wrap justify-center gap-3">
                 <button
-                  onClick={() => resetLevelState(currentLevel)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700"
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    resetLevelState(currentLevel);
+                  }}
+                  className="tactile-btn inline-flex items-center gap-2 rounded-2xl bg-slate-100 px-5 py-2.5 text-sm font-bold text-[#16203A]"
                 >
                   <RotateCcw className="h-4 w-4" />
-                  Main Lagi
+                  Main lagi
                 </button>
                 {currentLevel < 3 ? (
                   <button
-                    onClick={() =>
-                      resetLevelState((currentLevel + 1) as LevelNumber)
-                    }
-                    className="inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-500"
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      resetLevelState((currentLevel + 1) as LevelNumber);
+                    }}
+                    className="tactile-btn inline-flex items-center gap-2 rounded-2xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white"
                   >
                     Lanjut ke Level {currentLevel + 1}
-                    <ArrowRight className="h-4 w-4" />
                   </button>
                 ) : (
                   <Link
                     to="/"
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
+                    onClick={() => playClick()}
+                    className="tactile-btn inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white"
                   >
-                    Kembali ke Portal Game
-                    <ArrowRight className="h-4 w-4" />
+                    Kembali ke portal
                   </Link>
                 )}
               </div>
             </>
           ) : (
             <>
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-400">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#16203A] bg-rose-200 text-rose-900">
                 <ShieldAlert className="h-9 w-9" />
               </div>
-              <h2 className="text-2xl font-extrabold text-white">
-                Sistem Terbobol!
+              <h2 className="text-3xl font-bold text-[#16203A]">
+                Pertahanan kebobolan
               </h2>
-              <p className="mt-1 text-sm text-slate-300">
-                Nyawamu habis di Level {currentLevel}. Pelajari tanda phishing
-                dari penjelasan setiap kasus dan coba lagi!
+              <p className="mt-1 text-sm font-medium text-[#52607D]">
+                Nyawa habis di Level {currentLevel}. Perhatikan alamat pengirim
+                dan tautan sebelum mengambil keputusan.
               </p>
               <button
-                onClick={() => resetLevelState(currentLevel)}
-                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-500"
+                type="button"
+                onClick={() => {
+                  playClick();
+                  resetLevelState(currentLevel);
+                }}
+                className="tactile-btn mt-6 inline-flex items-center gap-2 rounded-2xl bg-rose-600 px-5 py-2.5 text-sm font-bold text-white"
               >
                 <RotateCcw className="h-4 w-4" />
                 Ulangi Level {currentLevel}
@@ -328,21 +354,49 @@ export const CyberShieldGame: React.FC = () => {
           )}
         </div>
       ) : activeScenario ? (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-          {/* Left: Simulated Message Inspector */}
-          <div className="lg:col-span-2">
-            <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90 shadow-xl">
-              <div className="flex items-center justify-between border-b border-slate-800 bg-slate-950/70 px-5 py-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
-                  {getChannelIcon(activeScenario.channel)}
-                  <span>Kanal: {activeScenario.channel}</span>
+        <div
+          key={shakeKey}
+          className={`grid grid-cols-1 gap-5 lg:grid-cols-12 ${
+            answerResult && !answerResult.isCorrect ? 'animate-shake' : ''
+          }`}
+        >
+          {/* Left: Simulated Inbox / Chat Window */}
+          <div className="lg:col-span-8">
+            <div className="tactile-card overflow-hidden rounded-3xl">
+              {/* Realistic App Title Bar */}
+              <div className="flex items-center justify-between border-b-2 border-[#16203A] bg-blue-100 px-5 py-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex gap-1.5">
+                    <span className="h-3 w-3 rounded-full border border-[#16203A] bg-rose-400" />
+                    <span className="h-3 w-3 rounded-full border border-[#16203A] bg-amber-300" />
+                    <span className="h-3 w-3 rounded-full border border-[#16203A] bg-emerald-400" />
+                  </div>
+                  <div className="flex items-center gap-1.5 rounded-xl border-2 border-[#16203A] bg-white px-2.5 py-0.5 text-xs font-bold text-[#16203A]">
+                    {getChannelIcon(activeScenario.channel)}
+                    <span>{activeScenario.channel}</span>
+                  </div>
                 </div>
-                <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-400">
-                  Klik area untuk inspeksi bukti
-                </span>
+
+                {answerResult ? (
+                  <span
+                    className={`animate-pop rounded-xl border-2 border-[#16203A] px-3 py-0.5 text-xs font-extrabold ${
+                      activeScenario.verdict === 'safe'
+                        ? 'bg-emerald-300 text-emerald-950'
+                        : 'bg-rose-400 text-white'
+                    }`}
+                  >
+                    {activeScenario.verdict === 'safe'
+                      ? 'Terverifikasi Aman'
+                      : 'Terdeteksi Phishing'}
+                  </span>
+                ) : (
+                  <span className="text-xs font-bold text-blue-900">
+                    Klik kotak di bawah untuk inspeksi
+                  </span>
+                )}
               </div>
 
-              <div className="space-y-3 p-5">
+              <div className="space-y-3 bg-white p-5">
                 {activeScenario.zones.map((zone) => {
                   const isInspected = inspectedZones.includes(zone.id);
                   const revealAll = answerResult !== null;
@@ -356,49 +410,51 @@ export const CyberShieldGame: React.FC = () => {
                       type="button"
                       onClick={() => handleInspectZone(zone.id)}
                       disabled={answerResult !== null}
-                      className={`w-full rounded-xl border p-3.5 text-left transition ${
+                      className={`w-full rounded-2xl border-2 p-4 text-left transition ${
                         showWarning
-                          ? 'border-rose-500/60 bg-rose-500/10'
+                          ? 'border-rose-600 bg-rose-50'
                           : showSafe
-                            ? 'border-emerald-500/40 bg-emerald-500/10'
-                            : 'border-slate-800 bg-slate-950/70 hover:border-cyan-500/50 hover:bg-slate-950'
+                            ? 'border-emerald-600 bg-emerald-50'
+                            : 'border-slate-200 bg-[#F8FAFF] hover:border-blue-600 hover:bg-blue-50/70'
                       }`}
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <span className="text-xs font-bold text-[#52607D]">
                           {zone.label}
                         </span>
                         {showWarning && (
-                          <span className="inline-flex items-center gap-1 rounded bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-300">
-                            <AlertTriangle className="h-3 w-3" />
-                            Indikasi Mencurigakan
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-rose-700 bg-rose-200 px-2 py-0.5 text-xs font-bold text-rose-950">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            Bukti mencurigakan
                           </span>
                         )}
                         {showSafe && (
-                          <span className="inline-flex items-center gap-1 rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                            <CheckCircle2 className="h-3 w-3" />
-                            Terlihat Wajar
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-700 bg-emerald-200 px-2 py-0.5 text-xs font-bold text-emerald-950">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Tampak wajar
                           </span>
                         )}
                       </div>
+
                       <p
-                        className={`text-sm ${
+                        className={`text-sm font-semibold leading-relaxed ${
                           zone.id === 'link'
-                            ? 'break-all font-mono text-cyan-300'
-                            : 'text-slate-100'
+                            ? 'break-all rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-blue-800'
+                            : 'text-[#16203A]'
                         }`}
                       >
                         {zone.content}
                       </p>
+
                       {(isInspected || (revealAll && zone.isSuspicious)) && (
                         <p
-                          className={`mt-2 text-xs ${
+                          className={`mt-2 text-xs font-semibold ${
                             zone.isSuspicious
-                              ? 'text-rose-200'
-                              : 'text-emerald-200/80'
+                              ? 'text-rose-800'
+                              : 'text-emerald-800'
                           }`}
                         >
-                          Catatan Inspector: {zone.clueNote}
+                          Catatan detektif: {zone.clueNote}
                         </p>
                       )}
                     </button>
@@ -408,99 +464,91 @@ export const CyberShieldGame: React.FC = () => {
             </div>
           </div>
 
-          {/* Right: Action & Educational Feedback Panel */}
-          <div className="flex flex-col gap-4">
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300">
-                Keputusan Keamanan
+          {/* Right: Verdict Deck & Analysis */}
+          <div className="flex flex-col gap-4 lg:col-span-4">
+            <div className="tactile-card rounded-3xl p-5">
+              <h3 className="text-lg font-bold text-[#16203A]">
+                Tentukan tindakan
               </h3>
-              <p className="mt-1 text-xs text-slate-400">
-                Setelah memeriksa pengirim, isi pesan, dan tautan, tentukan status
-                pesan ini:
+              <p className="mt-1 text-xs font-medium text-[#52607D]">
+                Periksa pengirim, isi pesan, dan tautan lalu ambil keputusanmu.
               </p>
 
-              <div className="mt-4 space-y-2.5">
+              <div className="mt-4 space-y-3">
                 <button
                   type="button"
                   disabled={answerResult !== null}
                   onClick={() => handleVerdict('safe')}
-                  className={`flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold transition ${
+                  className={`tactile-btn flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold ${
                     answerResult?.chosen === 'safe'
                       ? answerResult.isCorrect
-                        ? 'border-emerald-400 bg-emerald-600 text-white'
-                        : 'border-rose-400 bg-rose-600 text-white'
-                      : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50'
+                        ? 'bg-emerald-500 text-white'
+                        : 'bg-rose-500 text-white'
+                      : 'bg-emerald-100 text-emerald-950 hover:bg-emerald-200'
                   }`}
                 >
                   <ShieldCheck className="h-5 w-5" />
-                  Tandai Aman (Terpercaya)
+                  Tandai aman
                 </button>
 
                 <button
                   type="button"
                   disabled={answerResult !== null}
                   onClick={() => handleVerdict('phishing')}
-                  className={`flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold transition ${
+                  className={`tactile-btn flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold ${
                     answerResult?.chosen === 'phishing'
                       ? answerResult.isCorrect
-                        ? 'border-emerald-400 bg-emerald-600 text-white'
-                        : 'border-rose-400 bg-rose-600 text-white'
-                      : 'border-rose-500/40 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 disabled:opacity-50'
+                        ? 'bg-emerald-500 text-white'
+                        : 'bg-rose-500 text-white'
+                      : 'bg-rose-100 text-rose-950 hover:bg-rose-200'
                   }`}
                 >
                   <ShieldAlert className="h-5 w-5" />
-                  Laporkan Phishing / Scam
+                  Laporkan phishing
                 </button>
               </div>
             </div>
 
             {answerResult && (
               <div
-                className={`rounded-2xl border p-5 ${
-                  answerResult.isCorrect
-                    ? 'border-emerald-500/40 bg-emerald-500/10'
-                    : 'border-rose-500/40 bg-rose-500/10'
+                className={`animate-pop tactile-card rounded-3xl p-5 ${
+                  answerResult.isCorrect ? 'bg-emerald-50' : 'bg-rose-50'
                 }`}
               >
-                <div className="mb-2 flex items-center justify-between">
-                  <span
-                    className={`text-sm font-extrabold ${
-                      answerResult.isCorrect
-                        ? 'text-emerald-300'
-                        : 'text-rose-300'
-                    }`}
-                  >
-                    {answerResult.timedOut
-                      ? 'Waktu Habis! (-1 Nyawa)'
-                      : answerResult.isCorrect
-                        ? `Analisis Tepat! (+${answerResult.pointsGained} pts)`
-                        : 'Keputusan Kurang Tepat! (-1 Nyawa)'}
-                  </span>
-                </div>
-
-                <p className="mb-2 inline-block rounded bg-slate-950/60 px-2 py-0.5 text-[11px] font-semibold text-slate-300">
-                  Kategori: {activeScenario.attackType}
+                <p
+                  className={`text-base font-bold ${
+                    answerResult.isCorrect ? 'text-emerald-900' : 'text-rose-900'
+                  }`}
+                >
+                  {answerResult.timedOut
+                    ? 'Waktu habis (-1 nyawa)'
+                    : answerResult.isCorrect
+                      ? `Tepat sekali! +${answerResult.pointsGained} poin`
+                      : 'Keputusan kurang tepat (-1 nyawa)'}
                 </p>
 
-                <p className="text-xs leading-relaxed text-slate-200">
+                <span className="mt-2 inline-block rounded-xl border-2 border-[#16203A] bg-white px-2.5 py-0.5 text-xs font-bold text-[#16203A]">
+                  {activeScenario.attackType}
+                </span>
+
+                <p className="mt-3 text-xs leading-relaxed text-[#16203A]">
                   {activeScenario.explanation}
                 </p>
 
-                <div className="mt-3 rounded-xl bg-slate-950/60 p-3 text-xs text-cyan-200">
-                  <strong>Tips Keamanan:</strong> {activeScenario.tip}
+                <div className="mt-3 rounded-2xl border-2 border-[#16203A]/20 bg-white p-3 text-xs font-medium text-[#16203A]">
+                  <strong>Tips aman:</strong> {activeScenario.tip}
                 </div>
 
                 <button
                   type="button"
                   onClick={handleNextCase}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-500"
+                  className="tactile-btn mt-4 w-full rounded-2xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white"
                 >
                   {lives <= 0
-                    ? 'Lihat Hasil'
+                    ? 'Lihat hasil'
                     : caseIndex + 1 < levelScenarios.length
-                      ? 'Kasus Berikutnya'
-                      : 'Selesaikan Level'}
-                  <ArrowRight className="h-4 w-4" />
+                      ? 'Lanjut kasus berikutnya'
+                      : 'Selesaikan level'}
                 </button>
               </div>
             )}

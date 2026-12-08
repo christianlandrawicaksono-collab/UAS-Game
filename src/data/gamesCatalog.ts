@@ -4,34 +4,34 @@ export const GAMES_CATALOG: GameMetadata[] = [
   {
     id: 'cybershield',
     title: 'CyberShield',
-    subtitle: 'Detektif Phishing & Keamanan Digital',
+    subtitle: 'Detektif phishing dan keamanan digital',
     category: 'Keamanan Siber',
     seriousGoal:
-      'Melatih kemampuan mengenali email/pesan phishing, domain palsu, dan teknik social engineering agar terhindar dari pencurian akun dan OTP.',
-    mechanic: 'Inspector Skenario & Analisis Pesan',
-    accentGradient: 'from-cyan-500 to-blue-600',
-    accentBadge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+      'Melatih kemampuan mengenali email atau pesan phishing, domain palsu, dan teknik rekayasa sosial agar terhindar dari pencurian akun dan OTP.',
+    mechanic: 'Inspeksi kotak masuk',
+    accentGradient: 'bg-blue-600',
+    accentBadge: 'bg-blue-100 text-blue-900 border-blue-900/20',
     guideSteps: [
-      'Baca email atau pesan simulasi yang muncul di layar dengan teliti.',
-      'Klik/tandai petunjuk mencurigakan (alamat pengirim, URL, atau permintaan OTP/data sensitif).',
-      'Pilih tindakan yang paling tepat: Aman, Laporkan Phishing, atau Blokir Pengirim.',
-      'Raih skor minimal di setiap level untuk membuka level berikutnya (Level 1 sampai 3).'
+      'Baca simulasi email atau chat yang muncul di jendela pesan.',
+      'Klik bagian yang terasa ganjil (alamat pengirim, isi pesan, atau tautan) untuk menemukan bukti.',
+      'Tentukan keputusan yang tepat: tandai aman atau laporkan sebagai phishing.',
+      'Selesaikan seluruh kasus di Level 1 sampai Level 3 untuk mengumpulkan semua badge.'
     ],
     levels: [
       {
         level: 1,
         title: 'Phishing Dasar',
-        description: 'Identifikasi domain typo yang jelas dan penipuan hadiah palsu.'
+        description: 'Kenali domain typo yang jelas dan modus hadiah palsu.'
       },
       {
         level: 2,
-        title: 'Social Engineering',
-        description: 'Hadapi modus kurir, bank, dan admin kampus yang mendesak meminta OTP.'
+        title: 'Rekayasa Sosial',
+        description: 'Hadapi modus kurir file APK, bank palsu, dan permintaan OTP.'
       },
       {
         level: 3,
         title: 'Spear Phishing & Timer',
-        description: 'Deteksi penyamaran domain halus dalam skenario kerja di bawah batas waktu.'
+        description: 'Deteksi penyamaran domain halus di bawah batas waktu 30 detik.'
       }
     ],
     badges: [
@@ -63,34 +63,34 @@ export const GAMES_CATALOG: GameMetadata[] = [
   {
     id: 'ecosort',
     title: 'EcoSort Rush',
-    subtitle: 'Simulasi Pilah Sampah & Ekonomi Sirkular',
-    category: 'Lingkungan & Keberlanjutan',
+    subtitle: 'Simulasi pilah sampah dan daur ulang',
+    category: 'Lingkungan',
     seriousGoal:
-      'Mengajarkan klasifikasi sampah Organik, Anorganik/Daur Ulang, B3 (Bahan Berbahaya & Beracun), dan Residu secara tepat.',
-    mechanic: 'Arcade Conveyor Sorter',
-    accentGradient: 'from-emerald-500 to-teal-600',
-    accentBadge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+      'Mengajarkan pemilahan sampah Organik, Anorganik daur ulang, Limbah B3 berbahaya, dan Residu secara cepat dan akurat.',
+    mechanic: 'Konveyor arcade',
+    accentGradient: 'bg-emerald-600',
+    accentBadge: 'bg-emerald-100 text-emerald-900 border-emerald-900/20',
     guideSteps: [
-      'Amati item sampah yang bergerak di jalur konveyor.',
-      'Pilih atau arahkan item ke tong sampah yang sesuai (Organik, Anorganik, B3, atau Residu).',
-      'Jaga combo benar berturut-turut untuk bonus poin berlipat.',
-      'Hindari terlalu banyak kesalahan agar level tidak gagal.'
+      'Amati jenis sampah yang meluncur di atas sabuk konveyor.',
+      'Klik tong sampah yang sesuai atau tekan angka 1 sampai 4 di keyboard.',
+      'Jaga jawaban benar beruntun untuk menambah bonus poin combo.',
+      'Pilah sampah sebelum melewati garis batas merah agar nyawa tidak berkurang.'
     ],
     levels: [
       {
         level: 1,
         title: 'Pilah Dasar',
-        description: 'Pisahkan sampah Organik dan Anorganik dengan kecepatan santai.'
+        description: 'Pisahkan sampah Organik dan Anorganik dengan tempo santai.'
       },
       {
         level: 2,
         title: 'Waspada Limbah B3',
-        description: 'Tambahan kategori B3 (baterai, obat, elektronik) dengan konveyor lebih cepat.'
+        description: 'Tambahan kategori B3 untuk baterai, obat, dan elektronik rusak.'
       },
       {
         level: 3,
         title: 'Master Zero Waste',
-        description: 'Item menjebak kategori Residu (kardus berminyak, popok) dan tempo cepat.'
+        description: 'Hati-hati sampah menjebak kategori Residu dengan tempo cepat.'
       }
     ],
     badges: [
@@ -122,34 +122,34 @@ export const GAMES_CATALOG: GameMetadata[] = [
   {
     id: 'algopath',
     title: 'AlgoPath',
-    subtitle: 'Puzzle Logika & Dasar Pemrograman',
-    category: 'Berpikir Komputasional',
+    subtitle: 'Puzzle logika dan dasar algoritma',
+    category: 'Pemrograman',
     seriousGoal:
-      'Melatih pemahaman konsep dasar algoritma: urutan instruksi (sequence), perulangan (loop), dan kondisi percabangan (conditional).',
-    mechanic: 'Grid Block Coding Puzzle',
-    accentGradient: 'from-violet-500 to-purple-600',
-    accentBadge: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+      'Melatih berpikir komputasional melalui susunan perintah berurutan (sequence), perulangan (loop), dan sensor kondisi (conditional).',
+    mechanic: 'Blok kode grid',
+    accentGradient: 'bg-violet-600',
+    accentBadge: 'bg-violet-100 text-violet-900 border-violet-900/20',
     guideSteps: [
-      'Susun blok instruksi (Maju, Belok Kiri, Belok Kanan, Repeat, atau If) pada panel program.',
-      'Tekan tombol Jalankan untuk mengeksekusi perintah robot langkah demi langkah.',
-      'Arahkan robot mencapai target bendera tanpa menabrak tembok/rintangan.',
-      'Gunakan blok sesedikit mungkin untuk meraih 3 bintang.'
+      'Susun blok instruksi (Maju, Belok Kiri, Belok Kanan, Repeat, atau Jika Tembok) di panel algoritma.',
+      'Tekan tombol Jalankan robot untuk melihat robot bergerak mengikuti programmu.',
+      'Arahkan robot hingga menyentuh bendera hijau tanpa menabrak tembok.',
+      'Pakai blok sehemat mungkin agar memperoleh 3 bintang.'
     ],
     levels: [
       {
         level: 1,
         title: 'Sekuens Dasar',
-        description: 'Navigasi grid menggunakan urutan perintah dasar.'
+        description: 'Navigasi arena grid menggunakan urutan perintah dasar.'
       },
       {
         level: 2,
         title: 'Efisiensi Loop',
-        description: 'Slot instruksi dibatasi—gunakan blok Repeat untuk menghemat langkah.'
+        description: 'Slot blok dibatasi sehingga kamu perlu memakai blok Repeat.'
       },
       {
         level: 3,
         title: 'Logika Kondisional',
-        description: 'Manfaatkan blok kondisi If untuk melewati jalur berpola & gerbang kunci.'
+        description: 'Gunakan sensor tembok agar robot berbelok otomatis di lorong.'
       }
     ],
     badges: [
@@ -181,34 +181,34 @@ export const GAMES_CATALOG: GameMetadata[] = [
   {
     id: 'finsmart',
     title: 'FinSmart',
-    subtitle: 'Simulasi Manajemen Keuangan Mahasiswa',
-    category: 'Literasi Finansial',
+    subtitle: 'Simulasi manajemen keuangan mahasiswa',
+    category: 'Finansial',
     seriousGoal:
-      'Melatih pengelolaan arus kas, prioritas kebutuhan vs keinginan, pembangunan dana darurat, dan menghindari jebakan utang konsumtif.',
-    mechanic: 'Turn-based Resource Simulation',
-    accentGradient: 'from-amber-500 to-orange-600',
-    accentBadge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+      'Melatih pengelolaan arus kas bulanan, prioritas kebutuhan dibanding keinginan, dana darurat, dan menghindari jebakan utang konsumtif.',
+    mechanic: 'Simulasi anggaran',
+    accentGradient: 'bg-amber-500',
+    accentBadge: 'bg-amber-100 text-amber-900 border-amber-900/20',
     guideSteps: [
-      'Di awal bulan, alokasikan pemasukan ke pos Kebutuhan Pokok, Dana Darurat/Tabungan, dan Keinginan.',
-      'Setiap minggu akan muncul peristiwa tak terduga atau godaan diskon.',
-      'Ambil keputusan finansial bijak agar kebutuhan terpenuhi dan saldo tidak minus.',
-      'Capai target tabungan & skor kesehatan finansial di akhir simulasi.'
+      'Bagi pemasukan bulanan ke pos Kebutuhan Pokok, Tabungan, dan Dompet Tunai.',
+      'Setiap minggu akan muncul godaan belanja, biaya darurat, atau peluang pemasukan.',
+      'Pilih tindakan keuangan yang bijak sambil menjaga kesejahteraan tetap sehat.',
+      'Capai target tabungan akhir bulan dengan saldo positif dan utang Rp 0.'
     ],
     levels: [
       {
         level: 1,
         title: 'Budgeting Dasar',
-        description: 'Atur uang bulanan standar selama 4 minggu dengan saldo akhir positif.'
+        description: 'Atur anggaran standar selama 4 minggu hingga saldo akhir aman.'
       },
       {
         level: 2,
         title: 'Jebakan Paylater',
-        description: 'Hadapi godaan flash sale, cicilan paylater, dan pengeluaran mendadak.'
+        description: 'Hadapi flash sale Paylater, kerusakan laptop, dan proyek freelance.'
       },
       {
         level: 3,
         title: 'Krisis & Inflasi',
-        description: 'Kejar target tabungan tinggi di tengah kenaikan harga dan event darurat.'
+        description: 'Waspadai investasi bodong dan kenaikan harga di target tabungan tinggi.'
       }
     ],
     badges: [
@@ -240,34 +240,34 @@ export const GAMES_CATALOG: GameMetadata[] = [
   {
     id: 'nutribalance',
     title: 'NutriBalance',
-    subtitle: 'Racik Gizi Seimbang (Isi Piringku)',
-    category: 'Kesehatan & Nutrisi',
+    subtitle: 'Racik piring gizi seimbang',
+    category: 'Kesehatan',
     seriousGoal:
-      'Mengajarkan komposisi gizi seimbang (karbohidrat, protein, serat/vitamin) serta pengendalian batas gula dan kalori harian.',
-    mechanic: 'Meal Crafting & Nutrient Balancing',
-    accentGradient: 'from-rose-500 to-pink-600',
-    accentBadge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+      'Mengajarkan komposisi gizi seimbang ala Isi Piringku (karbohidrat, protein, sayur/buah) serta pengendalian batas gula dan kalori.',
+    mechanic: 'Racik piring gizi',
+    accentGradient: 'bg-rose-500',
+    accentBadge: 'bg-rose-100 text-rose-900 border-rose-900/20',
     guideSteps: [
-      'Perhatikan profil kebutuhan nutrisi dan batas maksimal gula/kalori pada misi.',
-      'Pilih menu makanan dan minuman untuk dimasukkan ke piring sajian.',
-      'Pantau bar indikator Karbohidrat, Protein, Serat, dan Gula secara real-time.',
-      'Sajikan menu ketika seluruh target nutrisi berada di zona ideal.'
+      'Cek target kalori, karbohidrat, protein, serat, dan batas gula pada misi level.',
+      'Tambahkan makanan dan minuman dari katalog ke atas piring sajian.',
+      'Perhatikan ilustrasi piring dan bar nutrisi yang berubah secara langsung.',
+      'Klik Sajikan menu ketika seluruh indikator gizi sudah berada di zona hijau.'
     ],
     levels: [
       {
         level: 1,
         title: 'Isi Piringku Dasar',
-        description: 'Susun 1 porsi makan siang seimbang untuk aktivitas harian normal.'
+        description: 'Susun satu porsi makan siang seimbang untuk aktivitas normal.'
       },
       {
         level: 2,
-        title: 'Kebutuhan Khusus',
-        description: 'Penuhi target protein tinggi atlet atau kontrol gula ketat rendah kalori.'
+        title: 'Atlet & Rendah Gula',
+        description: 'Penuhi target protein tinggi dengan batas gula harian sangat ketat.'
       },
       {
         level: 3,
-        title: 'Menu Seharian Penuh',
-        description: 'Rancang menu pagi-malam dengan batas anggaran dan godaan junk food.'
+        title: 'Menu Seharian Hemat',
+        description: 'Rancang menu pagi sampai malam dengan anggaran maksimal Rp 70.000.'
       }
     ],
     badges: [

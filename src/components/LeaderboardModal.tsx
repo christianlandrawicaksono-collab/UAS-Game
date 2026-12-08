@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Award, Medal, Trophy, X } from 'lucide-react';
 import { useGamification } from '../store/gamification';
 import type { GameMetadata } from '../types/game';
+import { playClick, playPop } from '../utils/sound';
 
 interface LeaderboardModalProps {
   game: GameMetadata;
@@ -16,6 +17,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 }) => {
   const { state, setPlayerName, getLeaderboard } = useGamification();
   const [nameInput, setNameInput] = useState(state.playerName);
+  const [saved, setSaved] = useState(false);
 
   if (!isOpen) return null;
 
@@ -25,28 +27,35 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   const handleSaveName = (e: React.FormEvent) => {
     e.preventDefault();
     setPlayerName(nameInput);
+    playPop();
+    setSaved(true);
+    setTimeout(() => setSaved(false), 1600);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
-      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#16203A]/55 p-4 backdrop-blur-xs">
+      <div className="animate-pop tactile-card relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl p-6">
         <button
-          onClick={onClose}
-          aria-label="Tutup leaderboard"
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+          type="button"
+          onClick={() => {
+            playClick();
+            onClose();
+          }}
+          aria-label="Tutup peringkat"
+          className="tactile-btn absolute right-4 top-4 rounded-xl bg-slate-100 p-2 text-[#16203A]"
         >
-          <X className="h-5 w-5" />
+          <X className="h-4 w-4" />
         </button>
 
         <div className="mb-5 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">
-            <Trophy className="h-5 w-5" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#16203A] bg-amber-300 text-[#16203A]">
+            <Trophy className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-              Gamifikasi & Peringkat
+            <p className="text-sm font-semibold text-[#52607D]">
+              Papan peringkat dan badge
             </p>
-            <h2 className="text-xl font-bold text-white">{game.title}</h2>
+            <h2 className="text-2xl font-bold text-[#16203A]">{game.title}</h2>
           </div>
         </div>
 
@@ -56,57 +65,57 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             value={nameInput}
             onChange={(e) => setNameInput(e.target.value)}
             maxLength={24}
-            placeholder="Nama pemain..."
-            className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
+            placeholder="Ketik nama kamu"
+            className="flex-1 rounded-2xl border-2 border-[#16203A] bg-slate-50 px-3.5 py-2 text-sm font-semibold text-[#16203A] outline-none focus:bg-white"
           />
           <button
             type="submit"
-            className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-slate-700"
+            className="tactile-btn rounded-2xl bg-blue-600 px-4 py-2 text-xs font-bold text-white"
           >
-            Simpan Nama
+            {saved ? 'Tersimpan' : 'Simpan nama'}
           </button>
         </form>
 
         <div className="mb-6">
-          <h3 className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            <Medal className="h-4 w-4 text-amber-400" />
-            Leaderboard Lokal
+          <h3 className="mb-2.5 flex items-center gap-2 text-sm font-bold text-[#16203A]">
+            <Medal className="h-4 w-4 text-amber-600" />
+            Peringkat skor lokal
           </h3>
           <div className="space-y-2">
             {entries.map((entry, idx) => (
               <div
                 key={`${entry.name}-${idx}`}
-                className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm ${
+                className={`flex items-center justify-between rounded-2xl border-2 px-4 py-2.5 text-sm ${
                   entry.isPlayer
-                    ? 'border-indigo-500/40 bg-indigo-500/15 text-white'
-                    : 'border-slate-800 bg-slate-950/60 text-slate-300'
+                    ? 'border-[#16203A] bg-blue-100 font-bold text-[#16203A]'
+                    : 'border-slate-200 bg-slate-50 text-[#16203A]'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <span
-                    className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#16203A] text-xs font-extrabold ${
                       idx === 0
-                        ? 'bg-amber-400 text-slate-950'
+                        ? 'bg-amber-300 text-[#16203A]'
                         : idx === 1
-                          ? 'bg-slate-300 text-slate-950'
+                          ? 'bg-slate-200 text-[#16203A]'
                           : idx === 2
-                            ? 'bg-amber-700 text-white'
-                            : 'bg-slate-800 text-slate-400'
+                            ? 'bg-orange-300 text-[#16203A]'
+                            : 'bg-white text-[#52607D]'
                     }`}
                   >
                     {idx + 1}
                   </span>
-                  <span className="font-medium">
+                  <span>
                     {entry.name}
                     {entry.isPlayer && (
-                      <span className="ml-2 rounded bg-indigo-500/30 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-200">
-                        KAMU
+                      <span className="ml-2 rounded-lg border border-[#16203A] bg-white px-2 py-0.5 text-[11px] font-bold text-blue-700">
+                        Kamu
                       </span>
                     )}
                   </span>
                 </div>
-                <span className="font-mono font-bold text-amber-300">
-                  {entry.score} pts
+                <span className="font-bold text-amber-700">
+                  {entry.score} poin
                 </span>
               </div>
             ))}
@@ -114,25 +123,27 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
         </div>
 
         <div>
-          <h3 className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            <Award className="h-4 w-4 text-emerald-400" />
-            Koleksi Badge ({earnedBadges.length}/{game.badges.length})
+          <h3 className="mb-2.5 flex items-center gap-2 text-sm font-bold text-[#16203A]">
+            <Award className="h-4 w-4 text-emerald-600" />
+            Koleksi badge ({earnedBadges.length} dari {game.badges.length})
           </h3>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             {game.badges.map((badge) => {
               const unlocked = earnedBadges.includes(badge.id);
               return (
                 <div
                   key={badge.id}
-                  className={`rounded-xl border p-3 text-center transition ${
+                  className={`rounded-2xl border-2 p-3 text-center transition ${
                     unlocked
-                      ? 'border-emerald-500/40 bg-emerald-500/10'
-                      : 'border-slate-800 bg-slate-950/50 opacity-50 grayscale'
+                      ? 'border-[#16203A] bg-emerald-50 shadow-[0_3px_0_#16203A]'
+                      : 'border-slate-200 bg-slate-100 opacity-60 grayscale'
                   }`}
                 >
                   <div className="mb-1 text-2xl">{badge.icon}</div>
-                  <p className="text-xs font-bold text-white">{badge.title}</p>
-                  <p className="mt-0.5 text-[11px] leading-tight text-slate-400">
+                  <p className="text-xs font-bold text-[#16203A]">
+                    {badge.title}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-[#52607D]">
                     {badge.description}
                   </p>
                 </div>

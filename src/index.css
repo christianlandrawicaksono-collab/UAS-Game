@@ -1,1 +1,155 @@
 @import "tailwindcss";
+
+@layer base {
+  :root {
+    --canvas-sky: #f0f5ff;
+    --surface-card: #ffffff;
+    --ink-primary: #16203a;
+    --ink-muted: #52607d;
+    --accent-cobalt: #2563eb;
+    --accent-leaf: #16a34a;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    color: var(--ink-primary);
+    background-color: var(--canvas-sky);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 2px;
+  }
+}
+
+/* Bright tactile playground dot-grid background */
+.bg-playground {
+  background-color: #f0f5ff;
+  background-image: radial-gradient(#cfdcf7 1.4px, transparent 1.4px);
+  background-size: 24px 24px;
+}
+
+/* Tactile physical cards */
+.tactile-card {
+  background-color: #ffffff;
+  border: 2px solid #16203a;
+  box-shadow: 0 5px 0 #16203a;
+}
+
+.tactile-card-soft {
+  background-color: #ffffff;
+  border: 2px solid #16203a;
+  box-shadow: 0 3px 0 #16203a;
+}
+
+/* Tactile pressable 3D buttons (Duolingo / Toybox squish feel) */
+.tactile-btn {
+  border: 2px solid #16203a;
+  border-bottom-width: 5px;
+  transition: transform 90ms ease, border-bottom-width 90ms ease, background-color 140ms ease;
+}
+
+.tactile-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.tactile-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  border-bottom-width: 2px;
+}
+
+.tactile-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Purposeful game animations */
+@keyframes beltScroll {
+  from {
+    background-position-x: 0px;
+  }
+  to {
+    background-position-x: 48px;
+  }
+}
+
+.animate-belt {
+  background-image: repeating-linear-gradient(
+    90deg,
+    #cbd5e1 0px,
+    #cbd5e1 24px,
+    #94a3b8 24px,
+    #94a3b8 48px
+  );
+  animation: beltScroll 0.85s linear infinite;
+}
+
+.animate-belt-paused {
+  background-image: repeating-linear-gradient(
+    90deg,
+    #cbd5e1 0px,
+    #cbd5e1 24px,
+    #94a3b8 24px,
+    #94a3b8 48px
+  );
+  animation-play-state: paused;
+}
+
+@keyframes gentleShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+.animate-shake {
+  animation: gentleShake 0.35s ease-in-out;
+}
+
+@keyframes popIn {
+  0% {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-pop {
+  animation: popIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

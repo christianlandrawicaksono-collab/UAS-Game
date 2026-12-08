@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowRight,
   CheckCircle2,
   Heart,
   Keyboard,
@@ -16,6 +15,12 @@ import {
 import { GameShell } from '../../components/GameShell';
 import { useGamification } from '../../store/gamification';
 import type { LevelNumber } from '../../types/game';
+import {
+  celebrateWin,
+  playClick,
+  playCorrect,
+  playWrong
+} from '../../utils/sound';
 import {
   BIN_CONFIGS,
   ECO_LEVELS,
@@ -34,9 +39,27 @@ interface FeedbackBanner {
   points?: number;
 }
 
+const BIN_TACTILE_COLORS: Record<WasteCategory, { card: string; badge: string }> = {
+  organik: {
+    card: 'bg-emerald-100 hover:bg-emerald-200 text-emerald-950',
+    badge: 'bg-emerald-600 text-white'
+  },
+  anorganik: {
+    card: 'bg-sky-100 hover:bg-sky-200 text-sky-950',
+    badge: 'bg-blue-600 text-white'
+  },
+  b3: {
+    card: 'bg-rose-100 hover:bg-rose-200 text-rose-950',
+    badge: 'bg-rose-600 text-white'
+  },
+  residu: {
+    card: 'bg-slate-200 hover:bg-slate-300 text-slate-900',
+    badge: 'bg-slate-700 text-white'
+  }
+};
+
 function pickNextItem(level: LevelNumber, lastId?: string): WasteItemDef {
   const pool = WASTE_ITEMS.filter((item) => item.minLevel <= level);
-  // Slightly bias toward items introduced at the current level so players experience new challenges
   const weightedPool = [
     ...pool,
     ...pool.filter((item) => item.minLevel === level)
@@ -65,6 +88,7 @@ export const EcoSortGame: React.FC = () => {
   );
   const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
   const [badgeToast, setBadgeToast] = useState<string[]>([]);
+  const [shakeKey, setShakeKey] = useState(0);
 
   const config = ECO_LEVELS[currentLevel];
 
@@ -73,7 +97,6 @@ export const EcoSortGame: React.FC = () => {
     [config.categories]
   );
 
-  // Refs for clean animation loop without stale closures
   const itemXRef = useRef(itemX);
   itemXRef.current = itemX;
 
@@ -86,16 +109,13 @@ export const EcoSortGame: React.FC = () => {
   const livesRef = useRef(lives);
   livesRef.current = lives;
 
-  const spawnNext = useCallback(
-    (lvl: LevelNumber) => {
-      const incoming = nextItemRef.current;
-      setActiveItem(incoming);
-      setNextItem(pickNextItem(lvl, incoming.id));
-      setItemX(5);
-      itemXRef.current = 5;
-    },
-    []
-  );
+  const spawnNext = useCallback((lvl: LevelNumber) => {
+    const incoming = nextItemRef.current;
+    setActiveItem(incoming);
+    setNextItem(pickNextItem(lvl, incoming.id));
+    setItemX(5);
+    itemXRef.current = 5;
+  }, []);
 
   const resetLevelState = useCallback((lvl: LevelNumber) => {
     const first = pickNextItem(lvl);
@@ -116,6 +136,8 @@ export const EcoSortGame: React.FC = () => {
 
   const handleMissOrWrong = useCallback(
     (item: WasteItemDef, reasonPrefix: string) => {
+      playWrong();
+      setShakeKey((k) => k + 1);
       const nextLives = livesRef.current - 1;
       setLives(nextLives);
       setStreak(0);
@@ -136,7 +158,6 @@ export const EcoSortGame: React.FC = () => {
     [currentLevel, spawnNext]
   );
 
-  // Conveyor belt animation loop
   useEffect(() => {
     if (phase !== 'playing') return;
 
@@ -151,7 +172,7 @@ export const EcoSortGame: React.FC = () => {
       if (nextPos >= 94) {
         handleMissOrWrong(
           activeItemRef.current,
-          `${activeItemRef.current.name} terlewat dari konveyor!`
+          `${activeItemRef.current.name} melewati ujung konveyor.`
         );
       } else {
         itemXRef.current = nextPos;
@@ -171,6 +192,7 @@ export const EcoSortGame: React.FC = () => {
       const item = activeItemRef.current;
 
       if (item.category === binId) {
+        playCorrect();
         const nextStreak = streak + 1;
         const speedBonus = Math.max(5, Math.round((100 - itemXRef.current) * 0.4));
         const gained = 80 + (nextStreak - 1) * 15 + speedBonus;
@@ -200,6 +222,7 @@ export const EcoSortGame: React.FC = () => {
           if (unlocked.length > 0) {
             setBadgeToast(unlocked);
           }
+          celebrateWin();
           setPhase('won');
         } else {
           spawnNext(currentLevel);
@@ -207,7 +230,7 @@ export const EcoSortGame: React.FC = () => {
       } else {
         handleMissOrWrong(
           item,
-          `Salah tong! ${item.name} seharusnya masuk ${BIN_CONFIGS[item.category].label}.`
+          `Salah tong. ${item.name} seharusnya masuk ${BIN_CONFIGS[item.category].label}.`
         );
       }
     },
@@ -226,7 +249,6 @@ export const EcoSortGame: React.FC = () => {
     ]
   );
 
-  // Keyboard shortcuts 1..4 for fast arcade sorting
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (phase !== 'playing') return;
@@ -256,27 +278,29 @@ export const EcoSortGame: React.FC = () => {
       badgeToast={badgeToast}
       onClearBadgeToast={() => setBadgeToast([])}
     >
-      {/* Top HUD */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 px-4 py-3">
+      {/* Top Status Strip */}
+      <div className="tactile-card-soft mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl px-4 py-3">
         <div className="flex items-center gap-4">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5" aria-label="Sisa nyawa">
             {Array.from({ length: 3 }).map((_, i) => (
               <Heart
                 key={i}
                 className={`h-5 w-5 transition ${
-                  i < lives ? 'fill-rose-500 text-rose-500' : 'text-slate-700'
+                  i < lives
+                    ? 'fill-rose-500 text-[#16203A]'
+                    : 'fill-slate-200 text-slate-400'
                 }`}
               />
             ))}
           </div>
 
           <div className="flex items-center gap-2.5">
-            <span className="text-xs font-semibold text-slate-300">
-              Target: {sortedCount}/{config.targetItems}
+            <span className="text-xs font-bold text-[#16203A]">
+              Terpilah {sortedCount} / {config.targetItems}
             </span>
-            <div className="h-2.5 w-28 overflow-hidden rounded-full bg-slate-800 sm:w-40">
+            <div className="h-3.5 w-32 overflow-hidden rounded-full border-2 border-[#16203A] bg-slate-100 sm:w-44">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
+                className="h-full rounded-full bg-emerald-500 transition-all duration-300"
                 style={{ width: `${targetProgress}%` }}
               />
             </div>
@@ -284,18 +308,19 @@ export const EcoSortGame: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="hidden items-center gap-1.5 text-xs text-slate-400 md:flex">
-            <Keyboard className="h-3.5 w-3.5 text-emerald-400" />
-            Shortcut tombol <span className="font-mono text-slate-200">1–{activeBins.length}</span>
+          <div className="hidden items-center gap-1.5 text-xs font-semibold text-[#52607D] md:flex">
+            <Keyboard className="h-4 w-4 text-emerald-600" />
+            Tombol angka 1 sampai {activeBins.length} di keyboard
           </div>
 
           {(phase === 'playing' || phase === 'paused') && (
             <button
               type="button"
-              onClick={() =>
-                setPhase((p) => (p === 'playing' ? 'paused' : 'playing'))
-              }
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-700"
+              onClick={() => {
+                playClick();
+                setPhase((p) => (p === 'playing' ? 'paused' : 'playing'));
+              }}
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-xl bg-amber-200 px-3.5 py-1.5 text-xs font-bold text-[#16203A]"
             >
               {phase === 'playing' ? (
                 <>
@@ -303,7 +328,7 @@ export const EcoSortGame: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <Play className="h-3.5 w-3.5" /> Lanjut
+                  <Play className="h-3.5 w-3.5 fill-current" /> Lanjut
                 </>
               )}
             </button>
@@ -311,16 +336,15 @@ export const EcoSortGame: React.FC = () => {
         </div>
       </div>
 
-      {/* Ready / Won / Lost Overlay Cards */}
       {phase === 'ready' ? (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-400">
-            <Leaf className="h-7 w-7" />
+        <div className="animate-pop tactile-card rounded-3xl p-8 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#16203A] bg-emerald-200 text-emerald-900">
+            <Leaf className="h-8 w-8" />
           </div>
-          <h2 className="text-2xl font-extrabold text-white">
+          <h2 className="text-3xl font-bold text-[#16203A]">
             Level {currentLevel}: {config.title}
           </h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-slate-300">
+          <p className="mx-auto mt-2 max-w-xl text-sm font-medium text-[#52607D]">
             {config.description}
           </p>
 
@@ -328,37 +352,37 @@ export const EcoSortGame: React.FC = () => {
             {activeBins.map((bin) => (
               <div
                 key={bin.id}
-                className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-center"
+                className={`rounded-2xl border-2 border-[#16203A] p-3 text-center ${BIN_TACTILE_COLORS[bin.id].card}`}
               >
-                <div className="text-2xl">{bin.icon}</div>
-                <p className="mt-1 text-xs font-bold text-white">{bin.label}</p>
-                <p className="mt-0.5 text-[11px] text-slate-400">
-                  {bin.shortHint}
-                </p>
+                <div className="text-3xl">{bin.icon}</div>
+                <p className="mt-1 text-sm font-bold">{bin.label}</p>
+                <p className="mt-0.5 text-xs opacity-80">{bin.shortHint}</p>
               </div>
             ))}
           </div>
 
           <button
             type="button"
-            onClick={() => setPhase('playing')}
-            className="mt-7 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-emerald-500"
+            onClick={() => {
+              playClick();
+              setPhase('playing');
+            }}
+            className="tactile-btn mt-7 inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white"
           >
             <Play className="h-4 w-4 fill-current" />
-            Jalankan Konveyor ({config.targetItems} Sampah)
+            Jalankan konveyor ({config.targetItems} sampah)
           </button>
         </div>
       ) : phase === 'won' ? (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-400">
+        <div className="animate-pop tactile-card rounded-3xl p-8 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#16203A] bg-emerald-200 text-emerald-900">
             <CheckCircle2 className="h-9 w-9" />
           </div>
-          <h2 className="text-2xl font-extrabold text-white">
-            Level {currentLevel} Bersih Total!
+          <h2 className="text-3xl font-bold text-[#16203A]">
+            Level {currentLevel} bersih tuntas!
           </h2>
-          <p className="mt-1 text-sm text-slate-300">
-            Berhasil memilah {sortedCount} item sampah dengan {wrongCount}{' '}
-            kesalahan.
+          <p className="mt-1 text-sm font-medium text-[#52607D]">
+            Kamu memilah {sortedCount} item sampah dengan {wrongCount} kesalahan.
           </p>
 
           <div className="my-5 flex justify-center gap-2">
@@ -368,19 +392,21 @@ export const EcoSortGame: React.FC = () => {
               return (
                 <Star
                   key={s}
-                  className={`h-8 w-8 ${
+                  className={`h-9 w-9 ${
                     s <= earnedStars
-                      ? 'fill-amber-400 text-amber-400'
-                      : 'text-slate-700'
+                      ? 'fill-amber-400 text-[#16203A]'
+                      : 'fill-slate-200 text-slate-400'
                   }`}
                 />
               );
             })}
           </div>
 
-          <div className="mx-auto mb-6 max-w-xs rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-            <p className="text-xs text-slate-400">Total Skor Level</p>
-            <p className="font-mono text-2xl font-bold text-amber-300">
+          <div className="mx-auto mb-6 max-w-xs rounded-2xl border-2 border-[#16203A] bg-amber-50 p-3.5">
+            <p className="text-xs font-semibold text-[#52607D]">
+              Total skor level
+            </p>
+            <p className="font-display text-3xl font-bold text-amber-700">
               {score}
             </p>
           </div>
@@ -388,107 +414,126 @@ export const EcoSortGame: React.FC = () => {
           <div className="flex flex-wrap justify-center gap-3">
             <button
               type="button"
-              onClick={() => resetLevelState(currentLevel)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
+              onClick={() => {
+                playClick();
+                resetLevelState(currentLevel);
+              }}
+              className="tactile-btn inline-flex items-center gap-2 rounded-2xl bg-slate-100 px-5 py-2.5 text-sm font-bold text-[#16203A]"
             >
               <RotateCcw className="h-4 w-4" />
-              Main Lagi
+              Main lagi
             </button>
             {currentLevel < 3 ? (
               <button
                 type="button"
-                onClick={() =>
-                  resetLevelState((currentLevel + 1) as LevelNumber)
-                }
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500"
+                onClick={() => {
+                  playClick();
+                  resetLevelState((currentLevel + 1) as LevelNumber);
+                }}
+                className="tactile-btn inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white"
               >
                 Lanjut ke Level {currentLevel + 1}
-                <ArrowRight className="h-4 w-4" />
               </button>
             ) : (
               <Link
                 to="/"
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500"
+                onClick={() => playClick()}
+                className="tactile-btn inline-flex items-center gap-2 rounded-2xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white"
               >
-                Kembali ke Portal Game
-                <ArrowRight className="h-4 w-4" />
+                Kembali ke portal
               </Link>
             )}
           </div>
         </div>
       ) : phase === 'lost' ? (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-400">
+        <div className="animate-pop tactile-card rounded-3xl p-8 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#16203A] bg-rose-200 text-rose-900">
             <Trash2 className="h-9 w-9" />
           </div>
-          <h2 className="text-2xl font-extrabold text-white">
-            Konveyor Kewalahan!
+          <h2 className="text-3xl font-bold text-[#16203A]">
+            Konveyor macet
           </h2>
-          <p className="mt-1 text-sm text-slate-300">
-            Terlalu banyak sampah salah pilah atau terlewat di Level{' '}
-            {currentLevel}. Cek lagi kategori sampah dan coba ulang!
+          <p className="mt-1 text-sm font-medium text-[#52607D]">
+            Terlalu banyak sampah salah pilah atau melewati batas di Level{' '}
+            {currentLevel}.
           </p>
           {feedback && (
-            <div className="mx-auto mt-4 max-w-md rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+            <div className="mx-auto mt-4 max-w-md rounded-2xl border-2 border-rose-500 bg-rose-50 p-3.5 text-xs font-semibold text-rose-900">
               {feedback.reason}
             </div>
           )}
           <button
             type="button"
-            onClick={() => resetLevelState(currentLevel)}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-500"
+            onClick={() => {
+              playClick();
+              resetLevelState(currentLevel);
+            }}
+            className="tactile-btn mt-6 inline-flex items-center gap-2 rounded-2xl bg-rose-600 px-5 py-2.5 text-sm font-bold text-white"
           >
             <RotateCcw className="h-4 w-4" />
             Ulangi Level {currentLevel}
           </button>
         </div>
       ) : (
-        /* Active Conveyor Gameplay */
         <div className="space-y-5">
-          {/* Conveyor Stage */}
-          <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl">
-            <div className="mb-3 flex items-center justify-between text-xs text-slate-400">
-              <span>Jalur Konveyor — Pilih tong sebelum menyentuh batas merah!</span>
-              <span className="rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300">
+          {/* Conveyor Belt Stage */}
+          <div
+            key={shakeKey}
+            className={`tactile-card overflow-hidden rounded-3xl p-5 ${
+              feedback && !feedback.isCorrect ? 'animate-shake' : ''
+            }`}
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#52607D]">
+              <span>Pilah sampah sebelum mencapai garis merah di ujung kanan</span>
+              <span className="rounded-xl border-2 border-[#16203A] bg-amber-100 px-3 py-1 text-[#16203A]">
                 Berikutnya: {nextItem.emoji} {nextItem.name}
               </span>
             </div>
 
-            {/* Conveyor Track */}
-            <div className="relative h-40 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
-              {/* Belt stripes */}
-              <div className="absolute inset-x-0 bottom-0 h-5 border-t border-slate-700 bg-[repeating-linear-gradient(90deg,#1e293b_0px,#1e293b_20px,#0f172a_20px,#0f172a_40px)]" />
-
-              {/* Danger Zone on the Right */}
-              <div className="absolute inset-y-0 right-0 flex w-10 items-center justify-center border-l-2 border-dashed border-rose-500/60 bg-rose-500/10">
-                <span className="-rotate-90 whitespace-nowrap text-[10px] font-bold uppercase tracking-widest text-rose-400">
+            {/* Bright Factory Conveyor Track */}
+            <div className="relative h-44 overflow-hidden rounded-2xl border-2 border-[#16203A] bg-[#F4F8FF]">
+              {/* Danger Red Zone */}
+              <div className="absolute inset-y-0 right-0 flex w-12 items-center justify-center border-l-2 border-dashed border-rose-600 bg-rose-100">
+                <span className="-rotate-90 whitespace-nowrap text-xs font-extrabold text-rose-700">
                   Batas
                 </span>
               </div>
 
-              {/* Moving Item Card */}
+              {/* Moving Waste Card */}
               <div
-                className="absolute top-1/2 -translate-y-1/2 select-none"
+                className="absolute top-[42%] -translate-y-1/2 select-none"
                 style={{ left: `${Math.max(2, itemX * 0.74)}%` }}
               >
-                <div className="flex w-36 flex-col items-center rounded-2xl border border-slate-700 bg-slate-900 px-3 py-3 text-center shadow-2xl">
+                <div className="flex w-36 flex-col items-center rounded-2xl border-2 border-[#16203A] bg-white px-3 py-3 text-center shadow-[0_5px_0_#16203A]">
                   <span className="text-4xl leading-none">
                     {activeItem.emoji}
                   </span>
-                  <span className="mt-2 text-xs font-bold leading-tight text-white">
+                  <span className="mt-2 text-xs font-extrabold leading-tight text-[#16203A]">
                     {activeItem.name}
                   </span>
                 </div>
               </div>
 
+              {/* Animated Rolling Conveyor Belt Base */}
+              <div
+                className={`absolute inset-x-0 bottom-0 h-7 border-t-2 border-[#16203A] ${
+                  phase === 'playing' ? 'animate-belt' : 'animate-belt-paused'
+                }`}
+              />
+
               {/* Pause Overlay */}
               {phase === 'paused' && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-xs">
-                  <p className="text-lg font-bold text-white">Permainan Dijeda</p>
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/85 backdrop-blur-xs">
+                  <p className="font-display text-2xl font-bold text-[#16203A]">
+                    Konveyor dijeda
+                  </p>
                   <button
                     type="button"
-                    onClick={() => setPhase('playing')}
-                    className="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                    onClick={() => {
+                      playClick();
+                      setPhase('playing');
+                    }}
+                    className="tactile-btn mt-3 inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-2 text-sm font-bold text-white"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     Lanjutkan
@@ -497,43 +542,42 @@ export const EcoSortGame: React.FC = () => {
               )}
             </div>
 
-            {/* Edu Feedback Strip */}
+            {/* Educational Feedback Strip */}
             <div className="mt-4 min-h-[54px]">
               {feedback ? (
                 <div
-                  className={`flex items-start gap-2.5 rounded-xl border px-4 py-2.5 text-xs ${
+                  className={`flex items-start gap-2.5 rounded-2xl border-2 px-4 py-3 text-xs font-semibold ${
                     feedback.isCorrect
-                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                      : 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+                      ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
+                      : 'border-rose-700 bg-rose-50 text-rose-950'
                   }`}
                 >
                   {feedback.isCorrect ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   ) : (
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                   )}
                   <div>
-                    <span className="font-bold">
+                    <span className="font-extrabold">
                       {feedback.isCorrect
-                        ? `Benar! ${feedback.itemName} → ${BIN_CONFIGS[feedback.targetCategory].label} (+${feedback.points} pts)`
-                        : 'Kurang Tepat!'}
-                    </span>{' '}
-                    <span className="text-slate-200">{feedback.reason}</span>
+                        ? `Benar! ${feedback.itemName} masuk ${BIN_CONFIGS[feedback.targetCategory].label} (+${feedback.points} poin). `
+                        : 'Kurang tepat. '}
+                    </span>
+                    <span>{feedback.reason}</span>
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center rounded-xl border border-slate-800 bg-slate-950/50 px-4 py-3 text-xs text-slate-400">
-                  Klik salah satu tong sampah di bawah (atau tekan angka 1–
-                  {activeBins.length}) untuk memilah{' '}
-                  <strong className="mx-1 text-white">{activeItem.name}</strong>.
+                <div className="rounded-2xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold text-[#52607D]">
+                  Pilih tong sampah di bawah untuk memilah{' '}
+                  <strong className="text-[#16203A]">{activeItem.name}</strong>.
                 </div>
               )}
             </div>
           </div>
 
-          {/* Interactive Sorting Bins */}
+          {/* 3D Tactile Sorting Bins */}
           <div
-            className={`grid grid-cols-2 gap-3 ${
+            className={`grid grid-cols-2 gap-3.5 ${
               activeBins.length === 3
                 ? 'sm:grid-cols-3'
                 : activeBins.length === 4
@@ -547,20 +591,20 @@ export const EcoSortGame: React.FC = () => {
                 type="button"
                 disabled={phase !== 'playing'}
                 onClick={() => handleSort(bin.id)}
-                className={`group relative flex flex-col items-center rounded-2xl border bg-slate-900/90 p-4 text-center transition active:scale-[0.98] disabled:opacity-50 ${bin.borderClass}`}
+                className={`tactile-btn relative flex flex-col items-center rounded-3xl p-4 text-center ${BIN_TACTILE_COLORS[bin.id].card}`}
               >
-                <span className="absolute right-3 top-3 rounded-md border border-slate-700 bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-400">
+                <span className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-lg border-2 border-[#16203A] bg-white text-xs font-extrabold text-[#16203A]">
                   {idx + 1}
                 </span>
                 <div
-                  className={`mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br ${bin.colorClass} text-2xl shadow-lg transition group-hover:scale-105`}
+                  className={`mb-2 flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#16203A] text-2xl ${BIN_TACTILE_COLORS[bin.id].badge}`}
                 >
                   {bin.icon}
                 </div>
-                <span className="text-sm font-extrabold text-white">
+                <span className="font-display text-base font-bold">
                   {bin.label}
                 </span>
-                <span className="mt-0.5 text-[11px] text-slate-400">
+                <span className="mt-0.5 text-xs font-medium opacity-80">
                   {bin.shortHint}
                 </span>
               </button>

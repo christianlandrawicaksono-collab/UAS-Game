@@ -2,7 +2,6 @@ import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowRight,
   CheckCircle2,
   CreditCard,
   HeartPulse,
@@ -16,10 +15,12 @@ import { GameShell } from '../../components/GameShell';
 import { useGamification } from '../../store/gamification';
 import type { LevelNumber } from '../../types/game';
 import {
-  FIN_LEVELS,
-  formatIDR,
-  type EventChoice
-} from './financeData';
+  celebrateWin,
+  playClick,
+  playCorrect,
+  playWrong
+} from '../../utils/sound';
+import { FIN_LEVELS, formatIDR, type EventChoice } from './financeData';
 
 type FinPhase = 'allocate' | 'playing' | 'result';
 
@@ -46,6 +47,10 @@ export const FinSmartGame: React.FC = () => {
   const [badgeToast, setBadgeToast] = useState<string[]>([]);
 
   const wantsCash = Math.max(0, config.income - needsAlloc - savingsAlloc);
+
+  const needsPct = Math.round((needsAlloc / config.income) * 100);
+  const savingsPct = Math.round((savingsAlloc / config.income) * 100);
+  const wantsPct = Math.max(0, 100 - needsPct - savingsPct);
 
   const resetLevel = useCallback((lvl: LevelNumber) => {
     const nextCfg = FIN_LEVELS[lvl];
@@ -79,12 +84,13 @@ export const FinSmartGame: React.FC = () => {
   };
 
   const handleStartMonth = () => {
+    playClick();
     setWalletCash(wantsCash);
     setSavings(savingsAlloc);
     setDebt(0);
     setWellbeing(75);
     setWeekIdx(0);
-    setScore(100); // initial discipline baseline
+    setScore(100);
     setWiseCount(0);
     setSelectedChoice(null);
     setPhase('playing');
@@ -107,14 +113,17 @@ export const FinSmartGame: React.FC = () => {
     setSelectedChoice(choice);
 
     if (choice.isWise) {
+      playCorrect();
       setWiseCount((c) => c + 1);
       setScore((s) => s + 150);
     } else {
+      playWrong();
       setScore((s) => Math.max(50, s + 25));
     }
   };
 
   const handleNextWeek = () => {
+    playClick();
     if (weekIdx + 1 < config.events.length) {
       setWeekIdx((w) => w + 1);
       setSelectedChoice(null);
@@ -143,19 +152,19 @@ export const FinSmartGame: React.FC = () => {
         if (unlocked.length > 0) {
           setBadgeToast(unlocked);
         }
+        celebrateWin();
+      } else {
+        playWrong();
       }
       setPhase('result');
     }
   };
 
   const tagStyle = (tag: string) => {
-    if (tag === 'Godaan')
-      return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
-    if (tag === 'Darurat')
-      return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
-    if (tag === 'Peluang')
-      return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
-    return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+    if (tag === 'Godaan') return 'bg-amber-200 text-amber-950';
+    if (tag === 'Darurat') return 'bg-rose-200 text-rose-950';
+    if (tag === 'Peluang') return 'bg-emerald-200 text-emerald-950';
+    return 'bg-sky-200 text-sky-950';
   };
 
   const cashOk = walletCash >= 0;
@@ -174,30 +183,57 @@ export const FinSmartGame: React.FC = () => {
       badgeToast={badgeToast}
       onClearBadgeToast={() => setBadgeToast([])}
     >
-      {/* Allocate Budget Phase */}
       {phase === 'allocate' ? (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 sm:p-8">
-          <div className="border-b border-slate-800 pb-4">
-            <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">
-              Tahap 1: Rancang Anggaran Bulanan
+        <div className="animate-pop tactile-card rounded-3xl p-6 sm:p-8">
+          <div className="border-b-2 border-slate-200 pb-4">
+            <span className="inline-block rounded-full border-2 border-[#16203A] bg-amber-200 px-3 py-0.5 text-xs font-bold text-[#16203A]">
+              Tahap 1: Rancang anggaran bulan ini
             </span>
-            <h2 className="mt-2 text-2xl font-extrabold text-white">
+            <h2 className="mt-2 text-2xl font-bold text-[#16203A] sm:text-3xl">
               Level {currentLevel}: {config.title}
             </h2>
-            <p className="mt-1 text-sm text-slate-300">{config.description}</p>
+            <p className="mt-1 text-sm font-medium text-[#52607D]">
+              {config.description}
+            </p>
+          </div>
+
+          {/* Live Visual Allocation Split Bar */}
+          <div className="mt-5">
+            <div className="mb-1.5 flex justify-between text-xs font-bold text-[#52607D]">
+              <span>Komposisi pemasukan {formatIDR(config.income)}</span>
+              <span>
+                Kebutuhan {needsPct}% / Tabungan {savingsPct}% / Tunai {wantsPct}%
+              </span>
+            </div>
+            <div className="flex h-6 w-full overflow-hidden rounded-full border-2 border-[#16203A] bg-slate-100">
+              <div
+                className="flex items-center justify-center bg-sky-400 text-[10px] font-extrabold text-[#16203A] transition-all"
+                style={{ width: `${needsPct}%` }}
+              >
+                {needsPct >= 18 ? 'Kebutuhan' : ''}
+              </div>
+              <div
+                className="flex items-center justify-center border-l-2 border-[#16203A] bg-emerald-400 text-[10px] font-extrabold text-[#16203A] transition-all"
+                style={{ width: `${savingsPct}%` }}
+              >
+                {savingsPct >= 15 ? 'Tabungan' : ''}
+              </div>
+              <div
+                className="flex items-center justify-center border-l-2 border-[#16203A] bg-amber-300 text-[10px] font-extrabold text-[#16203A] transition-all"
+                style={{ width: `${wantsPct}%` }}
+              >
+                {wantsPct >= 14 ? 'Tunai' : ''}
+              </div>
+            </div>
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
             {/* Sliders */}
-            <div className="space-y-5">
-              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="font-semibold text-slate-200">
-                    1. Kebutuhan Pokok (Wajib)
-                  </span>
-                  <span className="font-mono font-bold text-sky-300">
-                    {formatIDR(needsAlloc)}
-                  </span>
+            <div className="space-y-4">
+              <div className="rounded-2xl border-2 border-[#16203A] bg-sky-50 p-4">
+                <div className="mb-2 flex items-center justify-between text-sm font-bold">
+                  <span>1. Kebutuhan pokok</span>
+                  <span className="text-blue-800">{formatIDR(needsAlloc)}</span>
                 </div>
                 <input
                   type="range"
@@ -206,20 +242,18 @@ export const FinSmartGame: React.FC = () => {
                   step={50000}
                   value={needsAlloc}
                   onChange={(e) => handleNeedsChange(Number(e.target.value))}
-                  className="w-full accent-sky-500"
+                  className="w-full accent-blue-600"
                 />
-                <p className="mt-1 text-xs text-slate-400">
-                  Minimal wajib: {formatIDR(config.minNeeds)} (makan, kos,
+                <p className="mt-1 text-xs font-medium text-[#52607D]">
+                  Batas minimal wajib {formatIDR(config.minNeeds)} (makan, kos,
                   transport, kuota).
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="font-semibold text-slate-200">
-                    2. Tabungan & Dana Darurat
-                  </span>
-                  <span className="font-mono font-bold text-emerald-300">
+              <div className="rounded-2xl border-2 border-[#16203A] bg-emerald-50 p-4">
+                <div className="mb-2 flex items-center justify-between text-sm font-bold">
+                  <span>2. Tabungan & dana darurat</span>
+                  <span className="text-emerald-800">
                     {formatIDR(savingsAlloc)}
                   </span>
                 </div>
@@ -230,58 +264,52 @@ export const FinSmartGame: React.FC = () => {
                   step={50000}
                   value={savingsAlloc}
                   onChange={(e) => handleSavingsChange(Number(e.target.value))}
-                  className="w-full accent-emerald-500"
+                  className="w-full accent-emerald-600"
                 />
-                <p className="mt-1 text-xs text-slate-400">
-                  Target akhir bulan: {formatIDR(config.targetSavings)}.
+                <p className="mt-1 text-xs font-medium text-[#52607D]">
+                  Target akhir bulan minimal {formatIDR(config.targetSavings)}.
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-slate-200">
-                    3. Dompet Tunai Fleksibel (Keinginan & Cadangan)
-                  </span>
-                  <span className="font-mono font-bold text-amber-300">
-                    {formatIDR(wantsCash)}
-                  </span>
+              <div className="rounded-2xl border-2 border-[#16203A] bg-amber-50 p-4">
+                <div className="flex items-center justify-between text-sm font-bold">
+                  <span>3. Dompet tunai fleksibel</span>
+                  <span className="text-amber-800">{formatIDR(wantsCash)}</span>
                 </div>
-                <p className="mt-1 text-xs text-slate-400">
-                  Sisa dana tunai ini dipakai menghadapi kejadian mingguan tanpa
-                  menyentuh tabungan.
+                <p className="mt-1 text-xs font-medium text-[#52607D]">
+                  Dana tunai ini menopang pengeluaran mingguan tanpa mengganggu
+                  tabungan utama.
                 </p>
               </div>
             </div>
 
-            {/* Summary & Quick Presets */}
-            <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-950/70 p-5">
+            {/* Target Book Card */}
+            <div className="flex flex-col justify-between rounded-3xl border-2 border-[#16203A] bg-[#F7FAFF] p-5">
               <div>
-                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300">
-                  Ringkasan Target Level {currentLevel}
+                <h3 className="text-lg font-bold text-[#16203A]">
+                  Syarat lulus Level {currentLevel}
                 </h3>
 
-                <div className="mt-4 space-y-2.5 text-sm">
-                  <div className="flex justify-between rounded-lg bg-slate-900 px-3 py-2">
-                    <span className="text-slate-400">Pemasukan Bulanan</span>
-                    <span className="font-mono font-bold text-white">
+                <div className="mt-4 space-y-2.5 text-sm font-semibold">
+                  <div className="flex justify-between rounded-xl border-2 border-slate-200 bg-white px-3.5 py-2.5">
+                    <span className="text-[#52607D]">Pemasukan bulanan</span>
+                    <span className="font-extrabold text-[#16203A]">
                       {formatIDR(config.income)}
                     </span>
                   </div>
-                  <div className="flex justify-between rounded-lg bg-slate-900 px-3 py-2">
-                    <span className="text-slate-400">Target Tabungan Akhir</span>
-                    <span className="font-mono font-bold text-emerald-400">
+                  <div className="flex justify-between rounded-xl border-2 border-slate-200 bg-white px-3.5 py-2.5">
+                    <span className="text-[#52607D]">Target tabungan akhir</span>
+                    <span className="font-extrabold text-emerald-700">
                       ≥ {formatIDR(config.targetSavings)}
                     </span>
                   </div>
-                  <div className="flex justify-between rounded-lg bg-slate-900 px-3 py-2">
-                    <span className="text-slate-400">Batas Utang / Paylater</span>
-                    <span className="font-mono font-bold text-cyan-300">
-                      Rp 0
-                    </span>
+                  <div className="flex justify-between rounded-xl border-2 border-slate-200 bg-white px-3.5 py-2.5">
+                    <span className="text-[#52607D]">Utang / Paylater</span>
+                    <span className="font-extrabold text-blue-700">Rp 0</span>
                   </div>
-                  <div className="flex justify-between rounded-lg bg-slate-900 px-3 py-2">
-                    <span className="text-slate-400">Kesejahteraan Minimal</span>
-                    <span className="font-mono font-bold text-amber-300">
+                  <div className="flex justify-between rounded-xl border-2 border-slate-200 bg-white px-3.5 py-2.5">
+                    <span className="text-[#52607D]">Kesejahteraan minimal</span>
+                    <span className="font-extrabold text-amber-700">
                       {config.minWellbeing}%
                     </span>
                   </div>
@@ -291,6 +319,7 @@ export const FinSmartGame: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
+                      playClick();
                       setNeedsAlloc(config.minNeeds);
                       setSavingsAlloc(
                         Math.min(
@@ -299,21 +328,22 @@ export const FinSmartGame: React.FC = () => {
                         )
                       );
                     }}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+                    className="tactile-btn rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#16203A]"
                   >
-                    Preset: Seimbang
+                    Atur seimbang
                   </button>
                   <button
                     type="button"
                     onClick={() => {
+                      playClick();
                       setNeedsAlloc(config.minNeeds);
                       setSavingsAlloc(
                         Math.max(0, config.income - config.minNeeds - 250000)
                       );
                     }}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+                    className="tactile-btn rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#16203A]"
                   >
-                    Preset: Hemat Maksimal
+                    Fokus tabungan
                   </button>
                 </div>
               </div>
@@ -321,69 +351,68 @@ export const FinSmartGame: React.FC = () => {
               <button
                 type="button"
                 onClick={handleStartMonth}
-                className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-600 px-5 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-amber-500"
+                className="tactile-btn mt-6 w-full rounded-2xl bg-amber-400 px-5 py-3 text-sm font-extrabold text-[#16203A]"
               >
-                Mulai Simulasi 4 Minggu
-                <ArrowRight className="h-4 w-4" />
+                Mulai simulasi 4 minggu
               </button>
             </div>
           </div>
         </div>
       ) : phase === 'playing' && currentEvent ? (
         <div className="space-y-5">
-          {/* Financial Dashboard Strip */}
+          {/* 4 Live Ledger Cards */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-                <Wallet className="h-4 w-4 text-amber-400" />
-                Dompet Tunai
+            <div className="tactile-card-soft rounded-2xl bg-amber-50 p-4">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#52607D]">
+                <Wallet className="h-4 w-4 text-amber-600" />
+                Dompet tunai
               </div>
               <p
-                className={`mt-1 font-mono text-lg font-bold ${
-                  walletCash < 0 ? 'text-rose-400' : 'text-white'
+                className={`mt-1 font-display text-xl font-bold ${
+                  walletCash < 0 ? 'text-rose-600' : 'text-[#16203A]'
                 }`}
               >
                 {formatIDR(walletCash)}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-                <PiggyBank className="h-4 w-4 text-emerald-400" />
-                Tabungan & Darurat
+            <div className="tactile-card-soft rounded-2xl bg-emerald-50 p-4">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#52607D]">
+                <PiggyBank className="h-4 w-4 text-emerald-600" />
+                Tabungan & darurat
               </div>
-              <p className="mt-1 font-mono text-lg font-bold text-emerald-300">
+              <p className="mt-1 font-display text-xl font-bold text-emerald-800">
                 {formatIDR(savings)}
               </p>
-              <p className="text-[11px] text-slate-500">
-                Target: {formatIDR(config.targetSavings)}
+              <p className="text-[11px] font-semibold text-[#52607D]">
+                Target {formatIDR(config.targetSavings)}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-                <CreditCard className="h-4 w-4 text-rose-400" />
+            <div className="tactile-card-soft rounded-2xl bg-rose-50 p-4">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#52607D]">
+                <CreditCard className="h-4 w-4 text-rose-600" />
                 Utang / Paylater
               </div>
               <p
-                className={`mt-1 font-mono text-lg font-bold ${
-                  debt > 0 ? 'text-rose-400' : 'text-cyan-300'
+                className={`mt-1 font-display text-xl font-bold ${
+                  debt > 0 ? 'text-rose-700' : 'text-blue-700'
                 }`}
               >
                 {formatIDR(debt)}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-                <HeartPulse className="h-4 w-4 text-pink-400" />
+            <div className="tactile-card-soft rounded-2xl bg-blue-50 p-4">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#52607D]">
+                <HeartPulse className="h-4 w-4 text-rose-500" />
                 Kesejahteraan
               </div>
               <p
-                className={`mt-1 font-mono text-lg font-bold ${
+                className={`mt-1 font-display text-xl font-bold ${
                   wellbeing < config.minWellbeing
-                    ? 'text-rose-400'
-                    : 'text-white'
+                    ? 'text-rose-600'
+                    : 'text-[#16203A]'
                 }`}
               >
                 {wellbeing}%
@@ -392,26 +421,24 @@ export const FinSmartGame: React.FC = () => {
           </div>
 
           {/* Weekly Event Card */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-bold text-white">
-                  Minggu {currentEvent.week} / 4
-                </span>
-                <span
-                  className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tagStyle(
-                    currentEvent.tag
-                  )}`}
-                >
-                  {currentEvent.tag}
-                </span>
-              </div>
+          <div className="animate-pop tactile-card rounded-3xl p-6">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="rounded-xl border-2 border-[#16203A] bg-blue-100 px-3 py-1 text-xs font-extrabold text-[#16203A]">
+                Minggu {currentEvent.week} dari 4
+              </span>
+              <span
+                className={`rounded-full border-2 border-[#16203A] px-3 py-0.5 text-xs font-bold ${tagStyle(
+                  currentEvent.tag
+                )}`}
+              >
+                {currentEvent.tag}
+              </span>
             </div>
 
-            <h3 className="text-xl font-bold text-white">
+            <h3 className="text-2xl font-bold text-[#16203A]">
               {currentEvent.title}
             </h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">
+            <p className="mt-2 max-w-2xl text-sm font-medium leading-relaxed text-[#52607D]">
               {currentEvent.story}
             </p>
 
@@ -424,18 +451,16 @@ export const FinSmartGame: React.FC = () => {
                     type="button"
                     disabled={selectedChoice !== null}
                     onClick={() => handleSelectChoice(choice)}
-                    className={`rounded-xl border p-4 text-left transition ${
+                    className={`tactile-btn rounded-2xl p-4 text-left ${
                       isPicked
                         ? choice.isWise
-                          ? 'border-emerald-400 bg-emerald-500/15'
-                          : 'border-rose-400 bg-rose-500/15'
-                        : 'border-slate-700 bg-slate-950/70 hover:border-amber-500/50 hover:bg-slate-950 disabled:opacity-50'
+                          ? 'bg-emerald-200 text-emerald-950'
+                          : 'bg-rose-200 text-rose-950'
+                        : 'bg-white text-[#16203A] hover:bg-amber-50'
                     }`}
                   >
-                    <p className="text-sm font-bold text-white">
-                      {choice.label}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">
+                    <p className="text-sm font-extrabold">{choice.label}</p>
+                    <p className="mt-1 text-xs font-medium text-[#52607D]">
                       {choice.description}
                     </p>
                   </button>
@@ -445,25 +470,25 @@ export const FinSmartGame: React.FC = () => {
 
             {selectedChoice && (
               <div
-                className={`mt-5 flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center ${
+                className={`animate-pop mt-5 flex flex-col justify-between gap-4 rounded-2xl border-2 p-4 sm:flex-row sm:items-center ${
                   selectedChoice.isWise
-                    ? 'border-emerald-500/40 bg-emerald-500/10'
-                    : 'border-amber-500/40 bg-amber-500/10'
+                    ? 'border-emerald-700 bg-emerald-50'
+                    : 'border-amber-700 bg-amber-50'
                 }`}
               >
-                <div className="flex items-start gap-2.5 text-xs">
+                <div className="flex items-start gap-2.5 text-xs font-semibold">
                   {selectedChoice.isWise ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                   ) : (
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
                   )}
                   <div>
-                    <p className="font-bold text-white">
+                    <p className="text-sm font-extrabold text-[#16203A]">
                       {selectedChoice.isWise
-                        ? 'Keputusan Finansial Bijak! (+150 pts)'
-                        : 'Perlu Evaluasi Finansial'}
+                        ? 'Keputusan finansial bijak (+150 poin)'
+                        : 'Perlu evaluasi finansial'}
                     </p>
-                    <p className="mt-0.5 leading-relaxed text-slate-200">
+                    <p className="mt-0.5 leading-relaxed text-[#16203A]">
                       {selectedChoice.feedback}
                     </p>
                   </div>
@@ -472,25 +497,23 @@ export const FinSmartGame: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleNextWeek}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-500"
+                  className="tactile-btn shrink-0 rounded-2xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white"
                 >
                   {weekIdx + 1 < config.events.length
-                    ? 'Minggu Berikutnya'
-                    : 'Lihat Evaluasi Bulan Ini'}
-                  <ArrowRight className="h-4 w-4" />
+                    ? 'Lanjut minggu berikutnya'
+                    : 'Lihat laporan akhir bulan'}
                 </button>
               </div>
             )}
           </div>
         </div>
       ) : (
-        /* Month End Result Screen */
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 text-center">
+        <div className="animate-pop tactile-card rounded-3xl p-8 text-center">
           <div
-            className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl ${
+            className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#16203A] ${
               allPassed
-                ? 'bg-emerald-500/20 text-emerald-400'
-                : 'bg-rose-500/20 text-rose-400'
+                ? 'bg-emerald-200 text-emerald-900'
+                : 'bg-rose-200 text-rose-900'
             }`}
           >
             {allPassed ? (
@@ -500,15 +523,15 @@ export const FinSmartGame: React.FC = () => {
             )}
           </div>
 
-          <h2 className="text-2xl font-extrabold text-white">
+          <h2 className="text-3xl font-bold text-[#16203A]">
             {allPassed
-              ? `Keuangan Level ${currentLevel} Sehat!`
-              : `Target Level ${currentLevel} Belum Tercapai`}
+              ? `Keuangan Level ${currentLevel} sehat!`
+              : `Target Level ${currentLevel} belum tercapai`}
           </h2>
-          <p className="mt-1 text-sm text-slate-300">
+          <p className="mt-1 text-sm font-medium text-[#52607D]">
             {allPassed
-              ? `Kamu membuat ${wiseCount} dari 4 keputusan finansial terbaik bulan ini.`
-              : 'Beberapa indikator kesehatan finansial masih belum terpenuhi. Atur ulang strategi anggaranmu!'}
+              ? `Kamu mengambil ${wiseCount} dari 4 keputusan finansial terbaik bulan ini.`
+              : 'Periksa indikator berwarna merah di bawah lalu atur ulang anggaranmu.'}
           </p>
 
           {allPassed && (
@@ -518,10 +541,10 @@ export const FinSmartGame: React.FC = () => {
                 return (
                   <Star
                     key={s}
-                    className={`h-8 w-8 ${
+                    className={`h-9 w-9 ${
                       s <= earnedStars
-                        ? 'fill-amber-400 text-amber-400'
-                        : 'text-slate-700'
+                        ? 'fill-amber-400 text-[#16203A]'
+                        : 'fill-slate-200 text-slate-400'
                     }`}
                   />
                 );
@@ -529,57 +552,38 @@ export const FinSmartGame: React.FC = () => {
             </div>
           )}
 
-          {/* 4-Metric Checklist */}
           <div className="mx-auto my-6 grid max-w-xl grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
-            <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-xs">
-              <span className="text-slate-300">Dompet Tunai ≥ Rp 0</span>
-              <span
-                className={`font-mono font-bold ${
-                  cashOk ? 'text-emerald-400' : 'text-rose-400'
-                }`}
-              >
+            <div className="flex items-center justify-between rounded-2xl border-2 border-[#16203A] bg-white px-4 py-3 text-xs font-bold">
+              <span>Dompet tunai ≥ Rp 0</span>
+              <span className={cashOk ? 'text-emerald-700' : 'text-rose-600'}>
                 {formatIDR(walletCash)}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-xs">
-              <span className="text-slate-300">
-                Tabungan ≥ {formatIDR(config.targetSavings)}
-              </span>
-              <span
-                className={`font-mono font-bold ${
-                  savingsOk ? 'text-emerald-400' : 'text-rose-400'
-                }`}
-              >
+            <div className="flex items-center justify-between rounded-2xl border-2 border-[#16203A] bg-white px-4 py-3 text-xs font-bold">
+              <span>Tabungan ≥ {formatIDR(config.targetSavings)}</span>
+              <span className={savingsOk ? 'text-emerald-700' : 'text-rose-600'}>
                 {formatIDR(savings)}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-xs">
-              <span className="text-slate-300">Utang / Paylater = Rp 0</span>
-              <span
-                className={`font-mono font-bold ${
-                  debtOk ? 'text-emerald-400' : 'text-rose-400'
-                }`}
-              >
+            <div className="flex items-center justify-between rounded-2xl border-2 border-[#16203A] bg-white px-4 py-3 text-xs font-bold">
+              <span>Utang / Paylater = Rp 0</span>
+              <span className={debtOk ? 'text-emerald-700' : 'text-rose-600'}>
                 {formatIDR(debt)}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-xs">
-              <span className="text-slate-300">
-                Kesejahteraan ≥ {config.minWellbeing}%
-              </span>
-              <span
-                className={`font-mono font-bold ${
-                  wellOk ? 'text-emerald-400' : 'text-rose-400'
-                }`}
-              >
+            <div className="flex items-center justify-between rounded-2xl border-2 border-[#16203A] bg-white px-4 py-3 text-xs font-bold">
+              <span>Kesejahteraan ≥ {config.minWellbeing}%</span>
+              <span className={wellOk ? 'text-emerald-700' : 'text-rose-600'}>
                 {wellbeing}%
               </span>
             </div>
           </div>
 
-          <div className="mx-auto mb-6 max-w-xs rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-            <p className="text-xs text-slate-400">Skor Kesehatan Finansial</p>
-            <p className="font-mono text-2xl font-bold text-amber-300">
+          <div className="mx-auto mb-6 max-w-xs rounded-2xl border-2 border-[#16203A] bg-amber-50 p-3.5">
+            <p className="text-xs font-semibold text-[#52607D]">
+              Skor kesehatan finansial
+            </p>
+            <p className="font-display text-3xl font-bold text-amber-700">
               {score}
             </p>
           </div>
@@ -587,29 +591,34 @@ export const FinSmartGame: React.FC = () => {
           <div className="flex flex-wrap justify-center gap-3">
             <button
               type="button"
-              onClick={() => resetLevel(currentLevel)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
+              onClick={() => {
+                playClick();
+                resetLevel(currentLevel);
+              }}
+              className="tactile-btn inline-flex items-center gap-2 rounded-2xl bg-slate-100 px-5 py-2.5 text-sm font-bold text-[#16203A]"
             >
               <RotateCcw className="h-4 w-4" />
-              Main Ulang Level {currentLevel}
+              Atur ulang Level {currentLevel}
             </button>
             {allPassed && currentLevel < 3 && (
               <button
                 type="button"
-                onClick={() => resetLevel((currentLevel + 1) as LevelNumber)}
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-500"
+                onClick={() => {
+                  playClick();
+                  resetLevel((currentLevel + 1) as LevelNumber);
+                }}
+                className="tactile-btn inline-flex items-center gap-2 rounded-2xl bg-amber-400 px-5 py-2.5 text-sm font-extrabold text-[#16203A]"
               >
                 Lanjut ke Level {currentLevel + 1}
-                <ArrowRight className="h-4 w-4" />
               </button>
             )}
             {allPassed && currentLevel === 3 && (
               <Link
                 to="/"
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500"
+                onClick={() => playClick()}
+                className="tactile-btn inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white"
               >
-                Kembali ke Portal Game
-                <ArrowRight className="h-4 w-4" />
+                Kembali ke portal
               </Link>
             )}
           </div>
